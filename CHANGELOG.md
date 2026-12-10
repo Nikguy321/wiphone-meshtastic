@@ -2,6 +2,59 @@
 
 ## 0.9.82-NH (unreleased) - map tiles from the Mac over WiFi, the phone's location from a hotspot, automatic time zones, Wi-Fi location, AI answers that know today, Chutes models, web search, a place search on the map
 
+### Chutes: the presets move off the models Chutes removes on 2026-12-11 (0.9.82-NH dev, D-195)
+
+Chutes said on 12-04 that DeepSeek V4 Flash 0731, Kimi K2.6 and GLM 5.1 go on 2026-12-11 (with Qwen 3.5 397B and DeepSeek
+V3.2, which the phone never used), and on 12-05 that the TEE build of DeepSeek V4.1 Flash 1017 goes too while its
+UNCENSORED twin stays. Every Chutes preset would have stopped answering ("... is not offered by Chutes any more"; Gemini
+was not affected). COVEY's D-195 swap (2026-12-09, `covey_ui/chutes.py` 7d32b67; measurements in COVEY's
+`docs/research/2026-12-09_models/README.md`, "COVEY's assistant"), ported:
+
+- **The table** (`chutes.cpp`): `v4flash` = **DeepSeek V4.1 Flash** (`dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE`,
+  Chutes' named replacement), `kimi` = **Qwen 4** and `kimi_think` = **Qwen 4 careful** (both `Qwen/Qwen4-35B-A3B-TEE`: one
+  model id, so a 404 on one still marks both gone), `glm` = **GLM 5.2** (`zai-org/GLM-5.2-TEE`). The ids, chains, thinking
+  switches, temperatures, top_p, max_tokens (1500/1000/3000/1000) and waits (120/60/120/60 s) are unchanged, so a saved
+  pick (NVS `ai_model`) or a `model=` line in chutes.txt asks the replacement. Notes: kimi_think "thinks it through, about
+  5 s" (Qwen 4 careful measured 2.2-8.3 s on COVEY), glm "a second opinion; often slow to start" (of 22 GLM 5.2 tries
+  through COVEY's client, 5 sent nothing for 25 s and were cut off there, so how long they would have taken is unknown;
+  the first round's others started at 0.6-18.4 s). This phone is not streamed: glm's 60 s is for the whole answer, not
+  its first word, so that slow tail is what times it out (and, with Retry if it times out on, hands the question to Qwen
+  4).
+- **Why these** (COVEY's eval2.py): V4.1 Flash and Qwen 4 8/8 with thinking off and 4/4 with it on, GLM 5.2 7/8 (one
+  server 502). Through COVEY's own client Qwen 4 careful answered 14 of 14 in 2-8 s, while Ergo careful (the first pick
+  for the kimi pair) went silent past 25 s in 1 of 14, so the kimi pair is on Qwen 4, not Ergo.
+- **One name differs from COVEY's, for the screen:** kimi_think's short name is **"Qwen think"**, not "Qwen 4 careful".
+  The short name is the compose title, and a web question's title "<short> + web" must fit the 130 px the header leaves
+  (131 px beside the battery, Wi-Fi and a "00:00" clock): "Qwen 4 careful + web" is 147 px, and "Qwen careful + web" (the
+  version dropped, the way "Kimi careful" was made from "Kimi K2.6 careful") still 136; "Qwen think + web" is 122
+  ("think" is the preset's own id word). Its label - the picker, the line under an answer, the fallback notes, the
+  countdown - stays "Qwen 4 careful". Everything else fits as before: "DeepSeek V4.1 Flash (in use)" 211 of 232 px; glm's
+  note exactly 232 of 232 px; "Qwen 4 careful - 150 s - again in 3 s" 228 of 228 px; the longest label pair under an
+  answer 59 of 63 characters; the gone-model stage "Qwen 4 careful is not offered any more - asking DeepSeek V4.1
+  Flash..." now takes all 3 of the WAITING box's stage rows (the old longest took 2).
+- **The saved chat:** answers labelled with the old names ("Kimi K2.6", "GLM 5.1 was busy - Kimi K2.6 answered"...) are
+  now "a preset renamed since" (`chutesAnsweredBy`: neither provider's), as designed in the X4's review: the first
+  question after the update starts a new topic whoever is asked, and none of them is sent to the new models. Until then,
+  if the last question was asked less than two hours before, Menu > AI shows the provider note ("The next question starts
+  a new topic..."); after two hours the two-hour rule starts the topic anyway and that note does not show.
+- **A lone `</think>` at the start of an answer is now dropped for every preset** (the review, COVEY's ThinkFilter rule).
+  It was dropped only for a thinking preset whose thinking came in no field of its own. COVEY's 8/8 for Qwen 4 and GLM
+  5.2 with thinking off went through COVEY's filter, which drops it, and no raw reply of theirs was captured: if Chutes
+  leaves that closing tag in the content, every answer of those two presets would start with "</think>" - on screen, in
+  the saved chat and sent back as context. Only blanks may come before it, so no word of an answer goes with it; a tag
+  further on is handled as before.
+- **Key info:** "Chutes (optional, paid) runs DeepSeek, Qwen and GLM.", and the `model=` note now ends "kimi is Qwen 4
+  and kimi_think is Qwen 4 careful." (6 rows of 8).
+- **Tests:** `test_chutes` 251 -> 260 checks: the table and every word built from it, no preset sends a retired model id,
+  kimi and kimi_think send one model, the D-175 labels read as neither provider's and start a new topic, and the compose
+  titles ("Ask <short>", "<short> + web") measured from the table against the header's 130 px; then the review's: a lone
+  leading `</think>` cut, told or not, and never shown from any preset (thinking in a field or none), and Key info's
+  `model=` note naming what kimi and kimi_think ask, from the table. The picker check is tightened: no note may scroll
+  now (two were allowed; none has since the 10-18 reflash). `test_websearch`'s short-name list follows the table. The
+  measured fixtures (V4 Flash 0731's, Kimi K2.6's, GLM 5.1's reply shapes) are kept as the parser's: the shapes are the
+  server's, and COVEY found the new models sending their thinking the same ways with thinking on (with it off, no raw
+  reply of theirs was captured: owed).
+
 ### Maps: search a place by name - Photon / OpenStreetMap, no key (0.9.82-NH dev, D-177)
 
 Nick (2026-10-20, leaving for a hike): "On the go-to page on the maps, if I have internet, I want to be able to search for

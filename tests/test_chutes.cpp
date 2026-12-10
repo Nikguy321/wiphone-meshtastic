@@ -9,7 +9,10 @@
  * a topic never spans Gemini and Chutes (who answered, from the saved chat's labels). The WiPhone's
  * review of that (2026-10-19, COVEY's rule): no text and NO finish said is busy too - only "stop"
  * with nothing in it is "an empty answer" - and "no text" is what the screen shows
- * (chutesAnswerShown: an emoji alone is none); the boot's-last-provider rule both ways.
+ * (chutesAnswerShown: an emoji alone is none); the boot's-last-provider rule both ways. D-195
+ * (2026-12-10): the presets ask the models that replace the three Chutes removes on 2026-12-11
+ * (DeepSeek V4.1 Flash, Qwen 4 for the kimi pair - still one id - and GLM 5.2), the D-175 labels a
+ * saved chat holds are "a preset renamed since", and every short name fits the header's titles.
  *
  * WHY THIS IS WORTH A SUITE: every failure here is quiet on the phone. A Bearer header to the wrong
  * host hands the key away; a parser that keeps the error's text puts a 402's wallet address on the
@@ -95,6 +98,11 @@ static bool oneJsonValue(const char* s) {
 }
 
 // ── fixtures: Chutes' real shapes (2026-10-18, non-streamed), texts changed ───────────────────
+/* Measured from the D-175 models (V4 Flash 0731, Kimi K2.6, GLM 5.1), which Chutes removes on
+ * 2026-12-11 (D-195). Kept as the parser's fixtures: the shapes are the server's (vLLM, SGLang), the
+ * parser never reads "model", and COVEY's 2026-12-09 check found the D-195 models sending their
+ * thinking the same ways with thinking ON (reasoning_content or reasoning, none inline). No D-195
+ * body with thinking OFF was captured (owed: HANDOFF) - hence the lone-</think> checks below. */
 
 static const char R_V4[] =
   "{\"id\":\"8bc44166a1e440f49d11be1e51f26f08\",\"object\":\"chat.completion\",\"created\":1792371601,"
@@ -125,7 +133,7 @@ static const char R_GLM[] =
   "56,\"completion_tokens\":8,\"prompt_tokens_details\":null,\"reasoning_tokens\":0},\"metadata\":"
   "{\"weight_version\":\"default\",\"weight_versions\":[{\"version\":\"default\",\"start\":0,\"end\":8}]}}";
 
-/* Kimi careful with max_tokens 30: all of it thinking - content null, finish "length", the thinking
+/* Kimi K2.6 careful with max_tokens 30: all of it thinking - content null, finish "length", the thinking
  * under BOTH names. */
 static const char R_KIMI_LENGTH[] =
   "{\"id\":\"chatcmpl-8785436e28773eb1\",\"object\":\"chat.completion\",\"created\":1792371612,\"model\":"
@@ -165,7 +173,7 @@ static const char R_OPENAI_ERR[] =
 static char g_text[32768];
 
 /* `preset` is what was asked (its thinking switch decides whether a prompt-opened <think> can be
- * there); 1 = Kimi K2.6, thinking off, by default. */
+ * there); 1 = kimi (Qwen 4 since D-195), thinking off, by default. */
 static int reply(const char* body, ChutesReply* r, int preset = 1) {
   return chutesParseReply(preset, body, strlen(body), g_text, sizeof(g_text), r);
 }
@@ -347,10 +355,11 @@ static void testPresets() {
     const char* t; const char* tp; int maxTok; uint32_t wait; int c0, c1;
   };
   const Want W[CHUTES_PRESETS] = {
-    { "v4flash", "DeepSeek V4 Flash", "V4 Flash", "deepseek-ai/DeepSeek-V4-Flash-0731-TEE", true, "0.7", "0.95", 1500, 120000u, 1, 3 },
-    { "kimi", "Kimi K2.6", "Kimi", "moonshotai/Kimi-K2.6-TEE", false, "0.6", "0.95", 1000, 60000u, 0, 3 },
-    { "kimi_think", "Kimi K2.6 careful", "Kimi careful", "moonshotai/Kimi-K2.6-TEE", true, "1.0", "0.95", 3000, 120000u, 0, 1 },
-    { "glm", "GLM 5.1", "GLM", "zai-org/GLM-5.1-TEE", false, "0.6", "0.95", 1000, 60000u, 1, 0 },
+    { "v4flash", "DeepSeek V4.1 Flash", "V4.1 Flash", "dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE", true, "0.7",
+      "0.95", 1500, 120000u, 1, 3 },
+    { "kimi", "Qwen 4", "Qwen 4", "Qwen/Qwen4-35B-A3B-TEE", false, "0.6", "0.95", 1000, 60000u, 0, 3 },
+    { "kimi_think", "Qwen 4 careful", "Qwen think", "Qwen/Qwen4-35B-A3B-TEE", true, "1.0", "0.95", 3000, 120000u, 0, 1 },
+    { "glm", "GLM 5.2", "GLM", "zai-org/GLM-5.2-TEE", false, "0.6", "0.95", 1000, 60000u, 1, 0 },
   };
   bool same = true;
   for (int i = 0; i < CHUTES_PRESETS; i++) {
@@ -364,13 +373,25 @@ static void testPresets() {
     }
   }
   ok(same, "ids, labels, models, thinking, sampling, max_tokens (1500/1000/3000/1000), waits (120/60/120/60 s), chains");
+  /* D-195 (2026-12-10): Chutes removes V4 Flash 0731, Kimi K2.6 and GLM 5.1 on 2026-12-11. */
+  bool retired = false;
+  for (int i = 0; i < CHUTES_PRESETS; i++) {
+    for (const char* m : { "deepseek-ai/DeepSeek-V4-Flash-0731-TEE", "moonshotai/Kimi-K2.6-TEE", "zai-org/GLM-5.1-TEE" }) {
+      if (!strcmp(chutesPreset(i)->model, m)) retired = true;
+    }
+  }
+  ok(!retired, "(D-195) no preset sends a model Chutes removes on 2026-12-11");
+  ok(!strcmp(chutesPreset(1)->model, chutesPreset(2)->model) && strcmp(chutesPreset(0)->model, chutesPreset(1)->model) &&
+     strcmp(chutesPreset(3)->model, chutesPreset(1)->model),
+     "kimi and kimi_think send ONE model (Qwen 4: the twin rule), the other two their own");
   ok(!chutesPreset(-1) && !chutesPreset(CHUTES_PRESETS), "nothing outside the table");
   ok(chutesPresetFind("kimi_think") == 2 && chutesPresetFind("KIMI") == 1 && chutesPresetFind("Glm") == 3,
      "an id in any case");
   ok(chutesPresetFind("kimi ") < 0 && chutesPresetFind("kimi-think") < 0 && chutesPresetFind("") < 0 &&
-     chutesPresetFind(NULL) < 0 && chutesPresetFind("moonshotai/Kimi-K2.6-TEE") < 0 &&
+     chutesPresetFind(NULL) < 0 && chutesPresetFind("Qwen/Qwen4-35B-A3B-TEE") < 0 &&
+     chutesPresetFind("moonshotai/Kimi-K2.6-TEE") < 0 && chutesPresetFind("Qwen 4") < 0 &&
      chutesPresetFind("gemini") < 0 && chutesPresetFind(FAKE_KEY) < 0,
-     "the allowlist is exact: no near miss, no model id, not Gemini, never a key");
+     "the allowlist is exact: no near miss, no model id (today's or a retired one), no label, not Gemini, never a key");
   bool fits = true, mixed = true;
   for (int i = 0; i < CHUTES_PRESETS; i++) {
     const ChutesPreset* p = chutesPreset(i);
@@ -405,8 +426,8 @@ static void testChoice() {
      "Gemini's words: id gemini, \"Gemini Flash\", short \"Gemini\" (the compose title stays \"Ask Gemini\")");
   ok(!strcmp(chutesChoiceNote(0), "thinks briefly - best all-round") &&
      !strcmp(chutesChoiceNote(1), "fast, no thinking, wide knowledge") &&
-     !strcmp(chutesChoiceNote(2), "thinks it through, about 15 s") &&
-     !strcmp(chutesChoiceNote(3), "a second opinion; slow when busy") &&
+     !strcmp(chutesChoiceNote(2), "thinks it through, about 5 s") &&
+     !strcmp(chutesChoiceNote(3), "a second opinion; often slow to start") &&
      !strcmp(chutesChoiceNote(CHUTES_GEMINI), "Google, free daily limit"), "the notes are COVEY's");
   ok(!strcmp(chutesChoiceNeeds(1), "needs chutes.txt") && !strcmp(chutesChoiceNeeds(CHUTES_GEMINI), "needs gemini.txt"),
      "a row whose key file is missing says which file");
@@ -510,21 +531,21 @@ static void testRequest() {
   const char* sys = "SYS \"quoted\"\nline";
   std::string b = build(0, NULL, 0, "What is 2+2?", NULL, sys, 12345);
   printf("      %s\n", b.c_str());
-  ok(b == "{\"model\":\"deepseek-ai/DeepSeek-V4-Flash-0731-TEE\",\"messages\":[{\"role\":\"system\",\"content\":"
+  ok(b == "{\"model\":\"dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE\",\"messages\":[{\"role\":\"system\",\"content\":"
           "\"SYS \\\"quoted\\\"\\nline\"},{\"role\":\"user\",\"content\":\"What is 2+2?\"}],\"max_tokens\":1500,"
           "\"temperature\":0.7,\"top_p\":0.95,\"seed\":12345,\"stream\":false,\"chat_template_kwargs\":"
           "{\"enable_thinking\":true,\"thinking\":true}}", "v4flash, no context: the exact body");
   ok(oneJsonValue(b.c_str()), "...one valid JSON value");
   b = build(1, NULL, 0, "q", NULL, "s", 7);
-  ok(b.find("\"model\":\"moonshotai/Kimi-K2.6-TEE\"") != std::string::npos && b.find("\"max_tokens\":1000,") != std::string::npos &&
+  ok(b.find("\"model\":\"Qwen/Qwen4-35B-A3B-TEE\"") != std::string::npos && b.find("\"max_tokens\":1000,") != std::string::npos &&
      b.find("\"temperature\":0.6,\"top_p\":0.95,\"seed\":7,") != std::string::npos &&
      b.find("{\"enable_thinking\":false,\"thinking\":false}") != std::string::npos, "kimi: thinking OFF, 1000, 0.6");
   b = build(2, NULL, 0, "q", NULL, "s", 7);
-  ok(b.find("\"model\":\"moonshotai/Kimi-K2.6-TEE\"") != std::string::npos && b.find("\"max_tokens\":3000,") != std::string::npos &&
+  ok(b.find("\"model\":\"Qwen/Qwen4-35B-A3B-TEE\"") != std::string::npos && b.find("\"max_tokens\":3000,") != std::string::npos &&
      b.find("\"temperature\":1.0,") != std::string::npos && b.find("{\"enable_thinking\":true,\"thinking\":true}") != std::string::npos,
      "kimi_think: the same model, thinking ON, 3000, 1.0");
   b = build(3, NULL, 0, "q", NULL, "s", 7);
-  ok(b.find("\"model\":\"zai-org/GLM-5.1-TEE\"") != std::string::npos && b.find("\"max_tokens\":1000,") != std::string::npos &&
+  ok(b.find("\"model\":\"zai-org/GLM-5.2-TEE\"") != std::string::npos && b.find("\"max_tokens\":1000,") != std::string::npos &&
      b.find("\"enable_thinking\":false") != std::string::npos, "glm: thinking OFF, 1000");
   ok(build(CHUTES_GEMINI, NULL, 0, "q", NULL, "s", 1) == "" && chutesBuildRequest(9, NULL, 0, "q", NULL, "s", 1, NULL, 0) == 0,
      "no body for a choice that is not a preset");
@@ -618,13 +639,17 @@ static void testReply() {
   group("Chutes' answers (non-streamed, measured 2026-10-18)");
   ChutesReply r;
   ok(reply(R_V4, &r, 0) == CHUTES_REPLY_TEXT && !strcmp(g_text, "Nineteen times twenty-one is 399.") &&
-     !strcmp(r.finish, "stop") && r.thought && !r.textTruncated, "V4 Flash: the content; reasoning_content skipped, never kept");
+     !strcmp(r.finish, "stop") && r.thought && !r.textTruncated,
+     "v4flash (V4 Flash 0731's shape): the content; reasoning_content skipped, never kept");
   ok(strstr(g_text, "product") == NULL, "...not a word of the thinking in the text");
   ok(reply(R_KIMI, &r) == CHUTES_REPLY_TEXT && !strcmp(g_text, " The capital of Bolivia is Sucre.") && !r.thought,
-     "Kimi: the leading space kept for the cleaner (reasoning null, tool_calls [] and the extra fields skipped)");
-  ok(reply(R_GLM, &r, 3) == CHUTES_REPLY_TEXT && !strcmp(g_text, "The capital of Uruguay is Montevideo."), "GLM 5.1");
+     "kimi (Kimi K2.6's shape): the leading space kept for the cleaner (reasoning null, tool_calls [] and the extra "
+     "fields skipped)");
+  ok(reply(R_GLM, &r, 3) == CHUTES_REPLY_TEXT && !strcmp(g_text, "The capital of Uruguay is Montevideo."),
+     "glm (GLM 5.1's shape)");
   ok(reply(R_KIMI_LENGTH, &r, 2) == CHUTES_REPLY_EMPTY && !strcmp(r.finish, "length") && r.thought && g_text[0] == '\0',
-     "Kimi careful out of tokens: content null, finish \"length\" - EMPTY, the thinking not taken for an answer");
+     "kimi_think out of tokens (Kimi K2.6 careful's shape): content null, finish \"length\" - EMPTY, the thinking "
+     "not taken for an answer");
   ok(reply(R_INLINE_THINK, &r) == CHUTES_REPLY_TEXT && strstr(g_text, "SECRET") == NULL && strstr(g_text, "think") == NULL &&
      strstr(g_text, "Two plus two is four.") != NULL && r.thought, "an inline <think>...</think>: stripped");
   ok(reply(R_401, &r) == CHUTES_REPLY_ERROR && !r.errModel && g_text[0] == '\0', "401's detail: ERROR, not the model");
@@ -684,6 +709,16 @@ static void testReply() {
   ok(!strcmp((chutesStripThink(s, true), s), "y<think>z</think>w"), "...and only that: later tags stay");
   strcpy(s, "<think>own</think>x</think>y");
   ok(!strcmp((chutesStripThink(s, true), s), "x</think>y"), "the model opened its own: no prompt-opened one after it");
+  /* The D-195 review (2026-12-10, COVEY's ThinkFilter): a lone </think> FIRST goes whoever asked -
+   * only blanks are before it, so no word of an answer goes with it. */
+  strcpy(s, " \n</THINK>\n\nThe answer.");
+  ok(chutesStripThink(s, false) == 13 && !strcmp(s, "\n\nThe answer."),
+     "a lone </think> first (after blanks, any case): cut, NOT told the template opened it too");
+  strcpy(s, "</think>x</think>y");
+  chutesStripThink(s, false);
+  char s2[32] = "</think>x</think>y";
+  chutesStripThink(s2, true);
+  ok(!strcmp(s, "x</think>y") && !strcmp(s2, "x</think>y"), "...that one only, told or not: a later </think> stays");
   strcpy(s, "no tags at all");
   ok(chutesStripThink(s, true) == 14 && !strcmp(s, "no tags at all") && chutesStripThink(NULL, true) == 0, "nothing to strip");
 
@@ -694,23 +729,41 @@ static void testReply() {
   ok(reply(ab.c_str(), &r, 1) == CHUTES_REPLY_TEXT && !r.thought && !r.textTruncated &&
      chutesAnswerText(&r, 1, g_text, NULL, out0, sizeof(out0)) > 0 &&
      !strcmp(out0, "Its reasoning starts with a <think> tag. The app hides everything inside it and shows only the "
-                   "answer that follows."), "Kimi (thinking off): a <think> mid-sentence - the whole answer, not 'cut short'");
+                   "answer that follows."), "kimi (thinking off): a <think> mid-sentence - the whole answer, not 'cut short'");
   ab = answerBody("DeepSeek R1 writes its reasoning between <think> and </think> tags, then the answer.", NULL);
   ok(reply(ab.c_str(), &r, 1) == CHUTES_REPLY_TEXT &&
      !strcmp(g_text, "DeepSeek R1 writes its reasoning between <think> and </think> tags, then the answer."),
      "both tags named: kept");
   ab = answerBody("The closing tag is </think>; the answer comes after that tag.", NULL);
   ok(reply(ab.c_str(), &r, 3) == CHUTES_REPLY_TEXT && !strcmp(g_text, "The closing tag is </think>; the answer comes after that tag."),
-     "GLM (thinking off): a lone </think> - the front of the answer kept");
+     "glm (thinking off): a lone </think> - the front of the answer kept");
   ab = answerBody("The closing tag is </think>; the answer comes after that tag.", "it thought in its own field");
   ok(reply(ab.c_str(), &r, 0) == CHUTES_REPLY_TEXT && r.thought &&
      !strcmp(g_text, "The closing tag is </think>; the answer comes after that tag."),
-     "V4 Flash (thinks) with its thinking in reasoning_content: a </think> in the answer kept");
+     "v4flash (thinks) with its thinking in reasoning_content: a </think> in the answer kept");
   ab = answerBody("The template opened the tag.</think>\n\nFour.", NULL);
   ok(reply(ab.c_str(), &r, 0) == CHUTES_REPLY_TEXT && r.thought && !strcmp(g_text, "\n\nFour."),
-     "V4 Flash (thinks) with NO thinking field: the prompt-opened thinking cut");
+     "v4flash (thinks) with NO thinking field: the prompt-opened thinking cut");
   ok(reply(ab.c_str(), &r, 1) == CHUTES_REPLY_TEXT && !r.thought && strstr(g_text, "template") != NULL,
-     "...the same content from Kimi with thinking off: kept (not its shape)");
+     "...the same content from kimi (thinking off): kept (not its shape)");
+  /* The D-195 review (2026-12-10): COVEY's 8/8 for Qwen 4 and GLM 5.2 with thinking off went through
+   * COVEY's ThinkFilter, which drops a lone leading </think> for every preset, and their raw bodies
+   * were never captured. Had the phone kept that tag, EVERY answer of theirs would start with it -
+   * on screen, in the saved chat, sent back as context. */
+  bool lone = true;
+  for (int p = 0; p < CHUTES_PRESETS; p++) {
+    for (const char* field : { (const char*)NULL, "it thought in its own field" }) {
+      ab = answerBody("</think>\n\nThe capital of Bolivia is Sucre.", field);
+      if (reply(ab.c_str(), &r, p) != CHUTES_REPLY_TEXT || !r.thought ||
+          chutesAnswerShown(&r, p, g_text, NULL, out0, sizeof(out0)) == 0 ||
+          strcmp(out0, "The capital of Bolivia is Sucre.") != 0) {
+        printf("    %s%s shows \"%s\"\n", chutesPreset(p)->id, field ? " (thinking in a field)" : "", out0);
+        lone = false;
+      }
+    }
+  }
+  ok(lone, "a lone </think> first, from every preset (thinking off too), its thinking in a field or none: never "
+           "shown - the answer after it is");
 
   group("the answer as shown and kept (geminiAnswerText's rule)");
   char out[GEM_A_MAX];
@@ -734,16 +787,16 @@ static void testReply() {
   group("no answer under a 200");
   reply(R_KIMI_LENGTH, &r);
   chutesNoTextMessage(&r, 2, out, sizeof(out));
-  ok(!strcmp(out, "Kimi K2.6 careful ran out of room before answering - ask for less"), "length: out of room");
+  ok(!strcmp(out, "Qwen 4 careful ran out of room before answering - ask for less"), "length: out of room");
   ChutesReply e;
   memset(&e, 0, sizeof(e));
   e.kind = CHUTES_REPLY_EMPTY;
   strcpy(e.finish, "content_filter");
   chutesNoTextMessage(&e, 3, out, sizeof(out));
-  ok(!strcmp(out, "GLM 5.1 declined to answer"), "content_filter: declined");
+  ok(!strcmp(out, "GLM 5.2 declined to answer"), "content_filter: declined");
   strcpy(e.finish, "stop");
   chutesNoTextMessage(&e, 0, out, sizeof(out));
-  ok(!strcmp(out, "DeepSeek V4 Flash sent an empty answer"), "\"stop\" with nothing in it: empty");
+  ok(!strcmp(out, "DeepSeek V4.1 Flash sent an empty answer"), "\"stop\" with nothing in it: empty");
   /* The WiPhone's review (2026-10-19, COVEY's rule): ONLY a model that said "stop" with nothing in
    * it "sent an empty answer". A failed finish or none said is the ladder's busy (never DONE); the
    * words, should a caller show them anyway, are chutesFailText's for a 200. */
@@ -778,10 +831,10 @@ static void testReply() {
   ok(!strcmp(out, "Partly said (cut short)"), "any finish not stop/length/content_filter: cut short (no tool is ever sent)");
   reply(finishBody("The first step is to", "content_filter").c_str(), &r, 3);
   chutesAnswerText(&r, 3, g_text, NULL, out, sizeof(out));
-  ok(!strcmp(out, "The first step is to (stopped - GLM 5.1 declined to finish)"),
+  ok(!strcmp(out, "The first step is to (stopped - GLM 5.2 declined to finish)"),
      "content_filter after text: COVEY's declined words, with the label of the preset that answered");
   chutesAnswerText(&r, 1, g_text, "Wikipedia: Uruguay", out, sizeof(out));
-  ok(!strcmp(out, "The first step is to (stopped - Kimi K2.6 declined to finish)\n\nWikipedia: Uruguay"),
+  ok(!strcmp(out, "The first step is to (stopped - Qwen 4 declined to finish)\n\nWikipedia: Uruguay"),
      "...before the sources line, as the cut note is - and the preset ANSWERING is named (a fallback's)");
   chutesAnswerText(&r, CHUTES_GEMINI, g_text, NULL, out, sizeof(out));
   ok(!strcmp(out, "The first step is to (stopped - the model declined to finish)"), "...no preset: \"the model\"");
@@ -791,7 +844,7 @@ static void testReply() {
   std::string longText(GEM_A_MAX * 2, 'a');
   const size_t nb = chutesAnswerText(&big, 0, longText.c_str(), "Wikipedia: Uruguay", out, sizeof(out));
   ok(nb > 0 && nb == strlen(out) && nb < sizeof(out) &&
-     strstr(out, "(stopped - DeepSeek V4 Flash declined to finish)\n\nWikipedia: Uruguay") != NULL,
+     strstr(out, "(stopped - DeepSeek V4.1 Flash declined to finish)\n\nWikipedia: Uruguay") != NULL,
      "a content past the cap: the note and the sources line still fit, the text cut");
   char tiny[24];
   ok(chutesAnswerText(&big, 0, "x", NULL, tiny, sizeof(tiny)) == 0 && tiny[0] == '\0',
@@ -833,7 +886,7 @@ static void testReply() {
      !strcmp(out, viaText) && r.kind == CHUTES_REPLY_TEXT, "a text the screen shows: chutesAnswerText's answer, TEXT");
   reply(finishBody("Paris \\ud83d\\ude00", "content_filter").c_str(), &r, 3);
   ok(chutesAnswerShown(&r, 3, g_text, NULL, out, sizeof(out)) > 0 && r.kind == CHUTES_REPLY_TEXT &&
-     !strcmp(out, "Paris (stopped - GLM 5.1 declined to finish)"), "...an emoji beside words: the words, the notes kept");
+     !strcmp(out, "Paris (stopped - GLM 5.2 declined to finish)"), "...an emoji beside words: the words, the notes kept");
   bool untouched = true;
   for (const char* b : { R_KIMI_LENGTH, R_503, R_429_HTML }) {
     reply(b, &r, 2);
@@ -891,15 +944,16 @@ static void testLadder() {
   ChutesReply gone = errReply(true);
   chutesLadderStart(&l, 0, 0, false, 0);
   ok(chutesLadderNext(&l, 404, GEM_NET_OK, &gone, 1, &d, &st) == GEM_STEP_RETRY && l.cur == 1 && l.onFallback &&
-     d == 0 && (l.goneMask & 1u) && st && !strcmp(st, "DeepSeek V4 Flash is not offered any more - asking Kimi K2.6..."),
+     d == 0 && (l.goneMask & 1u) && st && !strcmp(st, "DeepSeek V4.1 Flash is not offered any more - asking Qwen 4..."),
      "404: remembered gone, the chain's next at once, and said so");
   ok(chutesLadderNext(&l, 200, GEM_NET_OK, &ok200, 2, &d, &st) == GEM_STEP_DONE, "...which answers");
   char lab[GEM_LABEL_MAX];
   chutesAnswerLabel(&l, lab, sizeof(lab));
-  ok(!strcmp(lab, "DeepSeek V4 Flash was not found - Kimi K2.6 answered"), "the label under the answer says what happened");
+  ok(!strcmp(lab, "DeepSeek V4.1 Flash was not found - Qwen 4 answered"), "the label under the answer says what happened");
   const uint32_t mask = l.goneMask;
   chutesLadderStart(&l, 0, mask, false, 0);
-  ok(l.cur == 1 && l.onFallback && l.fbWhy == CHUTES_FB_GONE && !strcmp(l.note, "DeepSeek V4 Flash is not offered any more - asking Kimi K2.6..."),
+  ok(l.cur == 1 && l.onFallback && l.fbWhy == CHUTES_FB_GONE &&
+     !strcmp(l.note, "DeepSeek V4.1 Flash is not offered any more - asking Qwen 4..."),
      "the next question: straight to the fallback (no request to a gone model)");
   ok(chutesLadderNext(&l, 503, GEM_NET_OK, &er, 1, &d, &st) == GEM_STEP_RETRY && d == CHUTES_RETRY_GAP_MS &&
      chutesLadderNext(&l, 503, GEM_NET_OK, &er, 3000, &d, &st) == GEM_STEP_FAIL,
@@ -918,11 +972,11 @@ static void testLadder() {
   ChutesLadder twin;
   chutesLadderStart(&twin, 2, l.goneMask, false, 0);
   ok(twin.cur == 0 && twin.onFallback && twin.fbWhy == CHUTES_FB_GONE &&
-     !strcmp(twin.note, "Kimi K2.6 careful is not offered any more - asking DeepSeek V4 Flash..."),
-     "...so the next kimi_think question starts at V4 Flash - no request sure to 404");
+     !strcmp(twin.note, "Qwen 4 careful is not offered any more - asking DeepSeek V4.1 Flash..."),
+     "...so the next kimi_think question starts at V4.1 Flash - no request sure to 404");
   chutesLadderStart(&l, 2, 1u << 0, false, 0);
   ok(chutesLadderNext(&l, 404, GEM_NET_OK, &gone, 1, &d, &st) == GEM_STEP_FAIL && l.attempts == 1 && l.goneMask == 7u,
-     "kimi_think 404 with V4 Flash gone: FAIL at once - never its twin kimi (the same id)");
+     "kimi_think 404 with V4.1 Flash gone: FAIL at once - never its twin kimi (the same id)");
   chutesLadderStart(&l, 3, 0, false, 0);
   ok(chutesLadderNext(&l, 400, GEM_NET_OK, &gone, 1, &d, &st) == GEM_STEP_RETRY && l.cur == 1,
      "400 whose detail names the model: gone too");
@@ -940,9 +994,9 @@ static void testLadder() {
      "kimi 404 on it: FAIL (the cap)");
   char gb[160];
   chutesFailText(404, GEM_NET_OK, &gone, &l, FAKE_KEY, gb, sizeof(gb));
-  ok(!strcmp(gb, "Kimi K2.6 is not offered by Chutes any more") && l.goneMask == ((1u << 1) | (1u << 2)),
-     "...says Kimi is not offered any more AND remembers it (kimi_think with it: one model)");
-  ok(chutesFallbackOf(0, l.goneMask) == 3, "...so the next V4 Flash question's one fallback is GLM, not Kimi again");
+  ok(!strcmp(gb, "Qwen 4 is not offered by Chutes any more") && l.goneMask == ((1u << 1) | (1u << 2)),
+     "...says Qwen 4 is not offered any more AND remembers it (kimi_think with it: one model)");
+  ok(chutesFallbackOf(0, l.goneMask) == 3, "...so the next V4.1 Flash question's one fallback is GLM, not Qwen 4 again");
   chutesLadderStart(&l, 3, 0, false, 0);
   l.attempts = CHUTES_MAX_ATTEMPTS - 1;
   ok(chutesLadderNext(&l, 400, GEM_NET_OK, &gone, 1, &d, &st) == GEM_STEP_FAIL && l.goneMask == (1u << 3),
@@ -955,7 +1009,7 @@ static void testLadder() {
   ok(chutesLadderNext(&l, 503, GEM_NET_OK, &e503, 11000, &d, &st) == GEM_STEP_RETRY && l.cur == 3 &&
      d == CHUTES_RETRY_GAP_MS && st && !strcmp(st, "Chutes is busy - trying again..."), "503: the same preset, 2.5 s on");
   ok(chutesLadderNext(&l, 503, GEM_NET_OK, &e503, 14000, &d, &st) == GEM_STEP_RETRY && l.cur == 1 && l.onFallback &&
-     d == GEM_LITE_DELAY_MS && !strcmp(st, "GLM 5.1 is busy - asking Kimi K2.6..."), "again: glm -> kimi");
+     d == GEM_LITE_DELAY_MS && !strcmp(st, "GLM 5.2 is busy - asking Qwen 4..."), "again: glm -> kimi");
   ok(chutesLadderNext(&l, 503, GEM_NET_OK, &e503, 15000, &d, &st) == GEM_STEP_RETRY && l.cur == 1 && d == CHUTES_RETRY_GAP_MS,
      "the fallback gets its own one retry");
   ok(chutesLadderNext(&l, 500, GEM_NET_OK, &e503, 18000, &d, &st) == GEM_STEP_FAIL && l.attempts == 4,
@@ -1033,7 +1087,7 @@ static void testLadder() {
   chutesLadderStart(&l, 0, 0, true, 0);
   ok(chutesLadderNext(&l, 200, GEM_NET_OK, &ab, 1000, &d, &st) == GEM_STEP_RETRY && l.cur == 0 &&
      d == CHUTES_RETRY_GAP_MS && st && !strcmp(st, "Chutes is busy - trying again..."),
-     "an emoji alone with \"abort\": the busy retry - it said \"DeepSeek V4 Flash sent an empty answer\"");
+     "an emoji alone with \"abort\": the busy retry - it said \"DeepSeek V4.1 Flash sent an empty answer\"");
   reply(finishBody("\\ud83d\\ude00", NULL).c_str(), &ab, 0);
   chutesAnswerShown(&ab, 0, g_text, NULL, shown, sizeof(shown));
   chutesLadderStart(&l, 0, 0, true, 0);
@@ -1042,23 +1096,23 @@ static void testLadder() {
   chutesAnswerShown(&ab, 0, g_text, NULL, shown, sizeof(shown));
   chutesLadderStart(&l, 0, 0, true, 0);
   ok(chutesLadderNext(&l, 200, GEM_NET_OK, &ab, 1000, &d, &st) == GEM_STEP_DONE &&
-     (chutesNoTextMessage(&ab, l.cur, shown, sizeof(shown)), !strcmp(shown, "DeepSeek V4 Flash sent an empty answer")),
+     (chutesNoTextMessage(&ab, l.cur, shown, sizeof(shown)), !strcmp(shown, "DeepSeek V4.1 Flash sent an empty answer")),
      "...with \"stop\": DONE, and that IS an empty answer (the model said it was done)");
 
   group("rule 6: nothing in time - the fallback at once, ONCE (\"Retry if it times out\")");
   chutesLadderStart(&l, 0, 0, false, 0);
   ok(chutesLadderNext(&l, 0, GEM_NET_TIMEOUT, NULL, 120000, &d, &st) == GEM_STEP_RETRY && l.cur == 1 && d == 0 &&
-     !strcmp(st, "DeepSeek V4 Flash was slow - asking Kimi K2.6..."), "a timeout: no second wait on it, kimi at once");
+     !strcmp(st, "DeepSeek V4.1 Flash was slow - asking Qwen 4..."), "a timeout: no second wait on it, kimi at once");
   ok(chutesLadderNext(&l, 200, GEM_NET_OK, &ok200, 125000, &d, &st) == GEM_STEP_DONE, "kimi answers");
   chutesAnswerLabel(&l, lab, sizeof(lab));
-  ok(!strcmp(lab, "DeepSeek V4 Flash was slow - Kimi K2.6 answered"), "\"<label> was slow - <next> answered\"");
+  ok(!strcmp(lab, "DeepSeek V4.1 Flash was slow - Qwen 4 answered"), "\"<label> was slow - <next> answered\"");
   chutesLadderStart(&l, 3, 0, false, 0);
   chutesLadderNext(&l, 0, GEM_NET_TIMEOUT, NULL, 60000, &d, &st);
   ok(chutesLadderNext(&l, 0, GEM_NET_TIMEOUT, NULL, 120000, &d, &st) == GEM_STEP_FAIL && l.attempts == 2,
      "the fallback slow too: FAIL - never more than 2 presets a question");
   chutesLadderStart(&l, 1, 0, false, 0);
   ok(chutesLadderNext(&l, 0, GEM_NET_LOST, NULL, 5000, &d, &st) == GEM_STEP_RETRY && l.fbWhy == CHUTES_FB_DROPPED &&
-     !strcmp(st, "Kimi K2.6 dropped out - asking DeepSeek V4 Flash..."), "a dropped connection: the fallback, said so");
+     !strcmp(st, "Qwen 4 dropped out - asking DeepSeek V4.1 Flash..."), "a dropped connection: the fallback, said so");
   chutesLadderStart(&l, 1, 0, false, 0);
   l.retryTimeouts = false;
   ok(chutesLadderNext(&l, 0, GEM_NET_TIMEOUT, NULL, 60000, &d, &st) == GEM_STEP_FAIL, "the setting off: FAIL at once");
@@ -1095,7 +1149,7 @@ static void testLadder() {
     }
   }
   printf("      the longest: %d of %d\n", longest, GEM_LABEL_MAX - 1);
-  ok(fits, "\"Kimi K2.6 careful was not found - DeepSeek V4 Flash answered\" and every other");
+  ok(fits, "\"DeepSeek V4.1 Flash was not found - Qwen 4 careful answered\" and every other");
 }
 
 // ── a topic never spans the two providers (the X4's review, 2026-10-19) ──────────────────
@@ -1139,8 +1193,8 @@ static void testTopic() {
   ok(all && !strcmp(lab, "Chutes") && chutesAnsweredBy(lab) == CHUTES_BY_CHUTES,
      "every label chutesAnswerLabel writes - each preset, each fallback pair and reason, \"Chutes\": Chutes'");
   const char* models[] = { GEM_DEFAULT_MODEL, GEM_LITE_MODEL, "gemini-2.5-flash", "gemini-3.1-pro-preview",
-                           "models/gemini-flash-latest", "gemma-3-27b-it", "kimi", "glm-5.1", "deepseek-v4-flash",
-                           "a.b-c" };
+                           "models/gemini-flash-latest", "gemma-3-27b-it", "qwen", "qwen4", "qwen4-35b-a3b", "glm-5.2",
+                           "deepseek-v4.1-flash", "kimi", "glm-5.1", "deepseek-v4-flash", "a.b-c" };
   bool gem = true;
   for (const char* m : models) {
     geminiModelLabel(m, lab, sizeof(lab));
@@ -1149,11 +1203,12 @@ static void testTopic() {
       gem = false;
     }
   }
-  ok(gem, "every geminiModelLabel - Flash, Flash-Lite, 2.5-Flash, and a gemini.txt model named kimi or glm-5.1 "
-          "(\"Kimi\", \"Glm-5.1\": no preset's label): Gemini's");
+  ok(gem, "every geminiModelLabel - Flash, Flash-Lite, 2.5-Flash, and a gemini.txt model named like a preset, today's "
+          "or a retired one (\"Qwen\", \"Qwen4\", \"Glm-5.2\", \"Kimi\", \"Glm-5.1\": no space, no preset's label): Gemini's");
   ok(chutesAnsweredBy("") == CHUTES_BY_UNKNOWN && chutesAnsweredBy(NULL) == CHUTES_BY_UNKNOWN &&
      chutesAnsweredBy("Flash-Lite - daily Flash limit reached") == CHUTES_BY_UNKNOWN &&
-     chutesAnsweredBy("Kimi K3") == CHUTES_BY_UNKNOWN && chutesAnsweredBy("DeepSeek V4 Flash2") == CHUTES_BY_UNKNOWN &&
+     chutesAnsweredBy("Qwen 5") == CHUTES_BY_UNKNOWN && chutesAnsweredBy("DeepSeek V4.1 Flash2") == CHUTES_BY_UNKNOWN &&
+     chutesAnsweredBy("Qwen 4careful") == CHUTES_BY_UNKNOWN && chutesAnsweredBy("Kimi K3") == CHUTES_BY_UNKNOWN &&
      chutesAnsweredBy("Flash!") == CHUTES_BY_UNKNOWN,
      "a failed exchange's \"\", an older firmware's Gemini label, a preset renamed since: neither's (sent to neither)");
   ok(chutesChoiceProvider(CHUTES_GEMINI) == CHUTES_BY_GEMINI && chutesChoiceProvider(0) == CHUTES_BY_CHUTES &&
@@ -1177,8 +1232,8 @@ static void testTopic() {
   }
   ok(cross, "...any Chutes preset asked: a new topic - Google's answers are never sent to Chutes");
   geminiChatClear(c);
-  addEx(c, T, true, false, "DeepSeek V4 Flash");
-  addEx(c, T + 60, false, false, "GLM 5.1 was busy - Kimi K2.6 answered");
+  addEx(c, T, true, false, "DeepSeek V4.1 Flash");
+  addEx(c, T + 60, false, false, "GLM 5.2 was busy - Qwen 4 answered");
   ok(chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_CHUTES) && chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_UNKNOWN),
      "a Chutes topic, Gemini asked: a new topic - nothing Chutes was asked or answered goes to Google (a restart too)");
   ok(!chutesTopicDue(c, T + 120, 2, CHUTES_BY_CHUTES) && !chutesTopicDue(c, T + 120, 3, CHUTES_BY_UNKNOWN),
@@ -1204,10 +1259,10 @@ static void testTopic() {
      !chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_GEMINI),
      "...after a restart (not known), or when it was Gemini's own question: no topic forced");
   geminiChatClear(c);
-  addEx(c, T, true, false, "Kimi K2.6");
+  addEx(c, T, true, false, "Qwen 4");
   addEx(c, T + 60, true, false, "Flash");
   ok(!chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_UNKNOWN),
-     "only what would be sent is judged: Kimi's answer before this topic began is never sent");
+     "only what would be sent is judged: Qwen 4's answer before this topic began is never sent");
   geminiChatClear(c);
   addEx(c, T, true, false, "Flash-Lite - daily Flash limit reached");
   ok(chutesTopicDue(c, T + 60, CHUTES_GEMINI, CHUTES_BY_UNKNOWN) && chutesTopicDue(c, T + 60, 0, CHUTES_BY_UNKNOWN),
@@ -1220,29 +1275,54 @@ static void testTopic() {
   geminiChatNewTopic(c);
   ok(chutesTopicDue(c, T + 60, CHUTES_GEMINI, CHUTES_BY_GEMINI), "...New topic: a topic");
   geminiChatClear(c);
-  addEx(c, 0, true, false, "GLM 5.1");
+  addEx(c, 0, true, false, "GLM 5.2");
   ok(chutesTopicDue(c, 0, CHUTES_GEMINI, CHUTES_BY_UNKNOWN) && !chutesTopicDue(c, 0, 3, CHUTES_BY_UNKNOWN),
      "no trusted clock (no two-hour gap): the provider rule alone");
   /* The chat the 10-18 build left on both phones' cards: it ran ONE topic across a switch, so a topic
-   * there can already hold both providers' answers. EVERY exchange that would be sent is judged, not
-   * just the newest: judging the newest alone would send Kimi's answer to Google here (the backport
-   * review's mutant, 2026-10-19). */
+   * there can already hold both providers' answers (here in today's labels). EVERY exchange that would
+   * be sent is judged, not just the newest: judging the newest alone would send Qwen 4's answer to
+   * Google here (the backport review's mutant, 2026-10-19). */
   geminiChatClear(c);
-  addEx(c, T, true, false, "Kimi K2.6");
+  addEx(c, T, true, false, "Qwen 4");
   addEx(c, T + 60, false, false, "Flash");
   ok(chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_UNKNOWN) &&
      chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_GEMINI),
-     "a topic that already mixes them (Kimi, then Flash), Gemini asked: a new topic - Kimi's answer is never sent");
+     "a topic that already mixes them (Qwen 4, then Flash), Gemini asked: a new topic - Qwen 4's answer is never sent");
   geminiChatClear(c);
   addEx(c, T, true, false, "Flash");
-  addEx(c, T + 60, false, false, "Kimi K2.6");
+  addEx(c, T + 60, false, false, "Qwen 4");
   ok(chutesTopicDue(c, T + 120, 1, CHUTES_BY_UNKNOWN) && chutesTopicDue(c, T + 120, 1, CHUTES_BY_CHUTES),
-     "...and the mirror (Flash, then Kimi), Kimi asked: a new topic - Google's answer is never sent to Chutes");
+     "...and the mirror (Flash, then Qwen 4), kimi asked: a new topic - Google's answer is never sent to Chutes");
+
+  /* D-195 (2026-12-10): the presets were renamed, and the chat on both phones' cards holds answers
+   * labelled with the D-175 names. No preset writes those labels now - "a preset renamed since" - so
+   * the first question after the flash starts a topic, whoever is asked, and none of them is sent. */
+  group("...the D-175 labels a saved chat holds, after the D-195 swap: a preset renamed since");
+  bool renamed = true;
+  for (const char* s : { "DeepSeek V4 Flash", "Kimi K2.6", "Kimi K2.6 careful", "GLM 5.1",
+                         "GLM 5.1 was busy - Kimi K2.6 answered",
+                         "Kimi K2.6 careful was slow - DeepSeek V4 Flash answered" }) {
+    if (chutesAnsweredBy(s) != CHUTES_BY_UNKNOWN) {
+      printf("    \"%s\" is still read as one provider's\n", s);
+      renamed = false;
+    }
+  }
+  ok(renamed, "every D-175 label, alone or in a fallback line: neither's (sent to neither)");
+  geminiChatClear(c);
+  addEx(c, T, true, false, "Kimi K2.6");
+  addEx(c, T + 60, false, false, "GLM 5.1 was busy - Kimi K2.6 answered");
+  bool fresh = chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_UNKNOWN) &&
+               chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_GEMINI);
+  for (int p = 0; p < CHUTES_PRESETS; p++) {
+    fresh = fresh && chutesTopicDue(c, T + 120, p, CHUTES_BY_UNKNOWN) && chutesTopicDue(c, T + 120, p, CHUTES_BY_CHUTES);
+  }
+  ok(fresh, "...so a topic of D-175 answers is never sent on: the first question after the flash starts a new topic, "
+            "whichever model is asked");
 
   group("...across a restart and a cloned card: the chat as the card holds it");
   geminiChatClear(c);
-  addEx(c, T, true, false, "Kimi K2.6 careful");
-  addEx(c, T + 30, false, false, "Kimi K2.6 careful was slow - DeepSeek V4 Flash answered");
+  addEx(c, T, true, false, "Qwen 4 careful");
+  addEx(c, T + 30, false, false, "Qwen 4 careful was slow - DeepSeek V4.1 Flash answered");
   std::vector<char> saved(geminiChatSave(c, NULL, 0) + 1);
   geminiChatSave(c, saved.data(), saved.size());
   ok(geminiChatLoad(saved.data(), saved.size() - 1, c2) && c2->n == 2, "the saved chat reads back");
@@ -1271,7 +1351,7 @@ static void testFailText() {
      "401/403: the key");
   ok(fail(402, 0, &e, &l) == "Chutes: your plan's daily requests or balance are used up - check chutes.ai", "402: the plan");
   ChutesReply g = errReply(true);
-  ok(fail(404, 0, &g, &l) == "GLM 5.1 is not offered by Chutes any more" && fail(400, 0, &g, &l) == fail(404, 0, &g, &l),
+  ok(fail(404, 0, &g, &l) == "GLM 5.2 is not offered by Chutes any more" && fail(400, 0, &g, &l) == fail(404, 0, &g, &l),
      "404 / a 400 naming the model: not offered any more");
   ok(fail(503, 0, &e, &l) == "Chutes is busy right now - try again in a minute" && fail(500, 0, &e, &l) == fail(503, 0, &e, &l),
      "5xx: busy");
@@ -1307,7 +1387,7 @@ static void testFailText() {
   chutesLadderNext(&slow, 0, GEM_NET_TIMEOUT, NULL, 120000, &d, &st);
   ok(chutesLadderNext(&slow, 429, GEM_NET_OK, NULL, 121000, &d, &st) == GEM_STEP_FAIL &&
      fail(429, 0, NULL, &slow) == "Chutes is busy (too many requests) - try again in a minute",
-     "first boot: V4 Flash timed out, then Kimi's one 429 - busy, not 'check the key'");
+     "first boot: V4.1 Flash timed out, then Qwen 4's one 429 - busy, not 'check the key'");
   chutesLadderStart(&slow, 0, 0, true, 0);
   chutesLadderNext(&slow, 429, GEM_NET_OK, NULL, 1, &d, &st);
   chutesLadderNext(&slow, 0, GEM_NET_TIMEOUT, NULL, 120000, &d, &st);
@@ -1319,7 +1399,7 @@ static void testFailText() {
   ok(chutesLadderNext(&slow, 429, GEM_NET_OK, NULL, 6000, &d, &st) == GEM_STEP_RETRY &&
      chutesLadderNext(&slow, 429, GEM_NET_OK, NULL, 9000, &d, &st) == GEM_STEP_FAIL &&
      fail(429, 0, NULL, &slow).find("check the key") == std::string::npos, "first boot: a drop, then 429s - busy");
-  ok(fail(0, GEM_NET_TIMEOUT, NULL, &l) == "GLM 5.1 did not answer in time" &&
+  ok(fail(0, GEM_NET_TIMEOUT, NULL, &l) == "GLM 5.2 did not answer in time" &&
      fail(0, GEM_NET_DNS, NULL, &l) == "No internet - Chutes' name did not resolve" &&
      fail(0, GEM_NET_TLS, NULL, &l) == "Secure connection failed - Chutes' certificate did not verify" &&
      fail(0, GEM_NET_LOST, NULL, NULL) == "The connection dropped before the answer came", "no HTTP answer: the network's words");
@@ -1436,7 +1516,8 @@ static void testScreen() {
   ok(f20.ok && f16.ok && f18.ok, "the firmware's glyph tables load");
   const int rowW = 240 - 8;                       // the row's allotted width: lcd width - the menu's leftOffset
   bool fit = true, glyphs = true;
-  int scrolls = 0;
+  int scrolls = 0, widestNote = 0;
+  const char* widestNoteText = "";
   for (int row = 0; row < CHUTES_CHOICES; row++) {
     const int c = chutesChoiceAt(row);
     char title[80];
@@ -1449,14 +1530,22 @@ static void testScreen() {
         printf("    %d px: \"%s\"\n", w, lines[k]);
         fit = false;
       } else if (w > rowW) {
-        printf("      %d px, scrolls when selected (COVEY's words, kept): \"%s\"\n", w, lines[k]);
+        printf("    %d px, scrolls when selected and is cut when not: \"%s\"\n", w, lines[k]);
         scrolls++;
+      }
+      if (k == 3 && w > widestNote) {
+        widestNote = w;
+        widestNoteText = lines[k];
       }
       glyphs = glyphs && allGlyphs(f, lines[k]);
     }
   }
   ok(fit, "every label, \"<label> (in use)\" and \"needs chutes.txt\" fits its row: never cut");
-  ok(scrolls <= 2, "COVEY's notes: all but two fit; those two scroll on the selected row (the firmware's marquee)");
+  printf("      the widest note: %d of %d px, \"%s\"\n", widestNote, rowW, widestNoteText);
+  /* Since the 10-18 reflash for shorter notes, none scrolls; D-195 keeps it so (glm's "a second
+   * opinion; often slow to start", COVEY's words, is the widest). A note that did not fit would be
+   * cut ("..") on every row but the selected one - so none may. */
+  ok(scrolls == 0, "every note fits its row too: none is cut, none scrolls");
   ok(glyphs, "...no hollow boxes");
 
   group("Menu > AI's rows and notes (Akrobat Bold 20: 220 px, a note at most 8 rows)");
@@ -1471,11 +1560,38 @@ static void testScreen() {
     if (noteRows(&f20, b, 220) > 8 || !allGlyphs(&f20, b)) rows = false;
   }
   ok(rows, "\"Model: <short>\" one row; the topic and retry notes wrap within 8 (and fit app_ai's 256-byte line)");
+
+  group("the compose title in the header (Akrobat Bold 18, 130 px beside the icons and clock)");
+  /* app_ai.cpp's COMPOSE title: "Ask <short>", or "<short> + web" for a web question (D-176). The
+   * header ellipsizes a title wider than the room its icons and clock leave: 131 px beside the
+   * battery (25 px), Wi-Fi (17) and a "00:00" clock (38) - test_websearch's 130 px, measured here from
+   * the table itself. D-195: COVEY's "Qwen 4 careful + web" is 147 px, and "Qwen careful + web" (the
+   * version dropped, as "Kimi careful" was made) still 136, so kimi_think's short is "Qwen think". */
+  bool titles = true;
+  int widestTitle = 0;
+  std::string widestTitleText;
+  for (int row = 0; row < CHUTES_CHOICES; row++) {
+    const std::string s = chutesChoiceShort(chutesChoiceAt(row));
+    for (const std::string& t : { "Ask " + s, s + " + web" }) {
+      const int w = textWidth(&f18, t.c_str());
+      if (w > widestTitle) {
+        widestTitle = w;
+        widestTitleText = t;
+      }
+      if (w > 130 || !allGlyphs(&f18, t.c_str()) || t.size() >= 32) {
+        printf("    %d px: \"%s\"\n", w, t.c_str());
+        titles = false;
+      }
+    }
+  }
+  printf("      the widest: \"%s\" %d px\n", widestTitleText.c_str(), widestTitle);
+  ok(titles, "\"Ask <short>\" and \"<short> + web\" fit 130 px for every choice (and AiApp::title's 32 bytes): never "
+             "ellipsized");
   chutesTopicNote(CHUTES_GEMINI, b, sizeof(b));
   ok(!strcmp(b, "New topic: Gemini forgets the earlier questions (they stay on screen). A topic also starts by "
                 "itself two hours after the last question."), "Gemini's topic note: the words of before");
   chutesTopicNote(2, b, sizeof(b));
-  ok(!strcmp(b, "New topic: Kimi careful forgets the earlier questions (they stay on screen). A topic also starts "
+  ok(!strcmp(b, "New topic: Qwen think forgets the earlier questions (they stay on screen). A topic also starts "
                 "by itself two hours after the last question, and on a change to Gemini."),
      "a preset's: a change to Gemini starts one too (the X4's review, 2026-10-19)");
   printf("      the provider note: %d rows\n", noteRows(&f20, CHUTES_TOPIC_SWITCH, 220));
@@ -1486,7 +1602,7 @@ static void testScreen() {
   ok(!strcmp(b, "Retry if it times out: when Gemini sends nothing in time, ask once more, then Flash-Lite once."),
      "Gemini's retry note: the words of before");
   chutesRetryNote(2, b, sizeof(b));
-  ok(!strcmp(b, "Retry if it times out: when Kimi careful sends nothing in time, ask V4 Flash once."),
+  ok(!strcmp(b, "Retry if it times out: when Qwen think sends nothing in time, ask V4.1 Flash once."),
      "a preset's: its chain's next");
   bool ki = true;
   int n = 0;
@@ -1505,6 +1621,16 @@ static void testScreen() {
   }
   ok(priv && file, "...the file, its folder, and \"goes only to Chutes\"");
   ok(google && topic, "...\"never to Google\", and a topic never spanning the two (chutesTopicDue makes it true)");
+  /* D-195 (the review, 2026-12-10): the ids kimi and kimi_think no longer name their model, so the
+   * note that lists them says what they ask - from the table, so a later rename fails here. */
+  const std::string idsNow = std::string(chutesPreset(1)->id) + " is " + chutesPreset(1)->label + " and " +
+                             chutesPreset(2)->id + " is " + chutesPreset(2)->label + ".";
+  bool ids = false;
+  for (const char* const* p = CHUTES_KEYINFO_NOTES; *p; p++) {
+    if (strstr(*p, "model=v4flash") && strstr(*p, idsNow.c_str())) ids = true;
+  }
+  ok(ids, "...and the model= line says what kimi and kimi_think ask now (\"kimi is Qwen 4 and kimi_think is Qwen 4 "
+          "careful.\")");
   ok(textWidth(&f18, CHUTES_XFER_LINE) <= 240 - 12 && allGlyphs(&f18, CHUTES_XFER_LINE),
      "the uploader's \"Send gemini.txt or chutes.txt.\" (Akrobat 18, 228 px)");
   const char* xf[] = { chutesXferFound(0), chutesXferFound(3), chutesXferFound(CHUTES_GEMINI) };

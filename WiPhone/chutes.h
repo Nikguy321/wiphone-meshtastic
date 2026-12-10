@@ -11,25 +11,28 @@
  * What Gemini already had is REUSED, not copied: the chat (GeminiChat), the context rule
  * (geminiContextFirst/Len), the system text (geminiSystemText: the date, the freshness), the
  * screen's ASCII (geminiCleanText/geminiAnswerText), the scrub, json_read.h and the Wikipedia
- * background (wiki_lookup.h). COVEY (covey_ui/chutes.py) has the same presets, chains and words;
- * it streams, this phone does not (v1).
+ * background (wiki_lookup.h). COVEY (covey_ui/chutes.py) has the same presets, chains and words
+ * (since D-195, 2026-12-10: all but kimi_think's short name, which this phone's header could not
+ * fit - chutes.cpp says why); it streams, this phone does not (v1).
  *
  * THE PUBLIC RULE (Nick): OFF by default, no key shipped. Without /API Keys/chutes.txt nothing here
  * is ever asked, and the AI app is Gemini exactly as before. A user turns it on by putting their
  * own key in that file.
  *
- * WHAT CHUTES ACTUALLY DOES (measured from the Mac with the owner's key, 2026-10-18; the shapes are
- * the fixtures in tests/test_chutes.cpp, texts changed):
+ * WHAT CHUTES ACTUALLY DOES (measured from the Mac with the owner's key, 2026-10-18, on the D-175
+ * models; the shapes are the fixtures in tests/test_chutes.cpp, texts changed):
  *   - POST https://llm.chutes.ai/v1/chat/completions, `Authorization: Bearer cpk_...` (a header,
  *     never the URL), `Content-Type: application/json`. Not streamed (`"stream": false`), the
  *     answer comes back with a CONTENT-LENGTH (no chunking) once it is whole: 1.1-2.2 s for a
  *     sentence, 12-15 bytes a token plus the thinking text, so the 64 KB sink is ample.
  *   - The answer is choices[0].message.content (a leading space is common); the thinking, when a
- *     preset thinks, is message.reasoning_content - Kimi sends it TWICE, as `reasoning` too - and is
- *     never kept. Some models put it INLINE, as <think>...</think> at the START of the content:
- *     stripped there only (chutesStripThink) - a tag further on is the answer's own words.
- *   - finish_reason "stop"; "length" when max_tokens ran out (Kimi careful with 30 tokens: content
- *     null, all of it thinking); "content_filter" when it declined.
+ *     preset thinks, is message.reasoning_content - Kimi K2.6 sent it TWICE, as `reasoning` too; the
+ *     D-195 models send one or the other, none inline (COVEY, 2026-12-09, thinking on; their bodies
+ *     with thinking off were not captured) - and is never kept. Some models put it INLINE, as
+ *     <think>...</think> at the START of the content, or leave a lone </think> there: stripped
+ *     there only (chutesStripThink) - a tag further on is the answer's own words.
+ *   - finish_reason "stop"; "length" when max_tokens ran out (Kimi K2.6 careful with 30 tokens:
+ *     content null, all of it thinking); "content_filter" when it declined.
  *   - Errors are FastAPI's {"detail": ...}: 401 {"detail":"Missing or invalid authorization
  *     header(s)"} for a bad key, 404 {"detail":"model not found: <id>"} for a gone model, 400
  *     {"detail":"Invalid request: ..."} for a bad body. 402 (the plan or balance used up) is
@@ -39,8 +42,10 @@
  *   - With NO key at all the request goes to Chutes' anonymous path: 429 with an HTML body. So a
  *     429 everywhere before Chutes has ever answered this boot says "check the key".
  *   - 503 "No instances available (yet)" and 500 "exhausted all available targets" are overload;
- *     GLM 5.1 once took 86 s to its first word (COVEY's study). Hence the per-preset waits and the
- *     fallback chains.
+ *     GLM 5.1 once took 86 s to its first word (COVEY's study), and GLM 5.2, its D-195 replacement,
+ *     is often slow to start: of 22 tries through COVEY's client (2026-12-09) 5 sent nothing for
+ *     25 s and were cut off there, so their real start is unknown (the first round's others started
+ *     at 0.6-18.4 s). Hence the per-preset waits and the fallback chains.
  *   - Its own sampling defaults (temperature 0.7, top_p 1, max_tokens 1024, seed 42) are not the
  *     model cards': the phone always sends temperature, top_p, max_tokens and a seed of its own
  *     (a retry must not be a copy).
@@ -49,7 +54,8 @@
  * line rules exactly (geminiReadKeyFile does the reading: `key=`, '#' comments, a BOM, CRLF, quotes,
  * a lone bare key line, the last occurrence wins), plus: the key must start `cpk_`; `model=<preset
  * id>` (v4flash, kimi, kimi_think, glm - any case) is the default when Menu > AI > Model was never
- * set; `lookup=off` stops the Wikipedia lookup. Canonical: `key=cpk_...\n[model=kimi\n]`.
+ * set; `lookup=off` stops the Wikipedia lookup. Canonical: `key=cpk_...\n[model=kimi\n]`. The ids
+ * are D-175's names, kept by D-195 so a saved pick keeps working: kimi and kimi_think ask Qwen 4.
  */
 #ifndef CHUTES_H
 #define CHUTES_H
@@ -78,9 +84,10 @@
 // ── the four presets: the allowlist IS this table ─────────────────────────────────────────
 typedef struct {
   const char* id;           // "v4flash": NVS ai_model, chutes.txt model=, serial `ai model`
-  const char* label;        // "DeepSeek V4 Flash": the picker row, under an answer, the fallback note
-  const char* shortName;    // "V4 Flash": "Model: V4 Flash", "Ask V4 Flash"
-  const char* model;        // "deepseek-ai/DeepSeek-V4-Flash-0731-TEE": what is sent, nothing else
+  const char* label;        // "DeepSeek V4.1 Flash": the picker row, under an answer, the fallback note
+  const char* shortName;    // "V4.1 Flash": "Model: V4.1 Flash", "Ask V4.1 Flash", "V4.1 Flash + web" (the
+                            // header's 130 px: test_chutes measures every one)
+  const char* model;        // "dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE": what is sent, nothing else
   bool        think;        // chat_template_kwargs {"enable_thinking": b, "thinking": b}
   const char* temperature;  // JSON numbers, as GEM_TEMPERATURE is
   const char* topP;
@@ -104,8 +111,8 @@ int  chutesFallbackOf(int preset, uint32_t goneMask);
 int  chutesChoiceAt(int row);             // picker row 0..4 -> its choice
 int  chutesChoiceFind(const char* id);    // "gemini" / a preset id (any case) -> the choice; else CHUTES_NOT_A_CHOICE
 const char* chutesChoiceId(int choice);    // "gemini", "v4flash"...
-const char* chutesChoiceLabel(int choice); // "Gemini Flash", "DeepSeek V4 Flash"...
-const char* chutesChoiceShort(int choice); // "Gemini", "V4 Flash"...
+const char* chutesChoiceLabel(int choice); // "Gemini Flash", "DeepSeek V4.1 Flash"...
+const char* chutesChoiceShort(int choice); // "Gemini", "V4.1 Flash"...
 const char* chutesChoiceNote(int choice);  // "Google, free daily limit", "thinks briefly - best all-round"...
 const char* chutesChoiceNeeds(int choice); // the note instead when its key file is missing: "needs chutes.txt"
 /* THE DEFAULT RULE. `stored` is NVS ai_model (NULL or "" = never set): a choice id is that choice
@@ -189,9 +196,11 @@ typedef struct {
  * thinking preset whose thinking came in no reasoning field). Returns out->kind. */
 int  chutesParseReply(int preset, const char* body, size_t len, char* text, size_t textCap, ChutesReply* out);
 /* In place, AT THE START ONLY (review 2026-10-18): a <think>...</think> the content begins with
- * (after blanks; again while one follows) is cut, an unclosed one takes all; then, when
- * `templateOpened` (the template opened the tag in the prompt), everything up to the FIRST </think>.
- * A tag anywhere else is the answer's own words and stays. Tags in any case. Returns the new length. */
+ * (after blanks; again while one follows) is cut, an unclosed one takes all; then a lone </think>
+ * the content begins with (after blanks) is cut, whoever asked (the D-195 review, 2026-12-10, as
+ * COVEY's ThinkFilter); then, when `templateOpened` (the template opened the tag in the prompt),
+ * everything up to the FIRST </think>. A tag anywhere else is the answer's own words and stays.
+ * Tags in any case. Returns the new length. */
 size_t chutesStripThink(char* text, bool templateOpened);
 /* geminiAnswerText's (the ASCII, " (cut short)" on "length" or a cut, the "Wikipedia:" line). The
  * X4's review (2026-10-19, COVEY's FINISHES): `preset` is the one that answered; a finish that does
@@ -233,7 +242,7 @@ typedef struct {
   bool     retryTimeouts;   // "Retry if it times out": rule 6 (TRUE at the start; the caller sets it)
   uint32_t startMs;
   uint32_t goneMask;        // presets seen gone this boot (bit i); the caller keeps it between questions
-  char     note[GEM_LABEL_MAX + 48];   // a stage worded here ("GLM 5.1 was busy - asking Kimi K2.6...")
+  char     note[GEM_LABEL_MAX + 48];   // a stage worded here ("GLM 5.2 is busy - asking Qwen 4...")
 } ChutesLadder;
 /* EVERY question starts at the preset asked for - unless it was seen gone this boot (goneMask):
  * then straight at its fallback (no request to a model that answered 404), and when none is left,
@@ -263,7 +272,7 @@ int  chutesLadderStart(ChutesLadder* l, int preset, uint32_t goneMask, bool firs
  * Everything else is FAIL (chutesFailText says what). */
 int  chutesLadderNext(ChutesLadder* l, int httpCode, int net, const ChutesReply* r, uint32_t nowMs,
                       uint32_t* delayMs, const char** stage);
-/* What goes under the answer: the preset that answered ("Kimi K2.6"), or after the fallback
+/* What goes under the answer: the preset that answered ("Qwen 4"), or after the fallback
  * "<left> was slow - <answered> answered". Fits GEM_LABEL_MAX for every pair. */
 size_t chutesAnswerLabel(const ChutesLadder* l, char* out, size_t cap);
 /* One sentence for a failed question, in the phone's OWN words - never Chutes' text (a 402's names
@@ -277,13 +286,14 @@ size_t chutesFailText(int httpCode, int net, const ChutesReply* r, const ChutesL
 /* Who answered an exchange of the saved chat, told from the label kept under it - the chat keeps
  * nothing else (its saved form is gemini.cpp's, shared with the X4's lib/Gemini, and an older
  * firmware sets aside a file it does not read). The two kinds of label never meet:
- *   CHUTES_BY_CHUTES  chutesAnswerLabel's: a preset's label first ("Kimi K2.6", "GLM 5.1 was busy -
- *                     Kimi K2.6 answered" - every label has a space), or its "Chutes";
+ *   CHUTES_BY_CHUTES  chutesAnswerLabel's: a preset's label first ("Qwen 4", "GLM 5.2 was busy -
+ *                     Qwen 4 answered" - every label has a space), or its "Chutes";
  *   CHUTES_BY_GEMINI  geminiModelLabel's: a model name's letters, digits, '.' and '-' ("Flash",
  *                     "Flash-Lite", "2.5-Flash") - never a space;
  *   CHUTES_BY_UNKNOWN anything else: "" (a failed exchange), a label an older firmware wrote
- *                     ("Flash-Lite - daily Flash limit reached"), a preset renamed since. Neither
- *                     provider is sent one. */
+ *                     ("Flash-Lite - daily Flash limit reached"), a preset renamed since (D-195,
+ *                     2026-12-10: "Kimi K2.6", "DeepSeek V4 Flash"... - so the first question after
+ *                     that flash starts a topic). Neither provider is sent one. */
 enum { CHUTES_BY_UNKNOWN = -1, CHUTES_BY_GEMINI = 0, CHUTES_BY_CHUTES = 1 };
 int  chutesAnsweredBy(const char* label);
 int  chutesChoiceProvider(int choice);    // CHUTES_BY_CHUTES for a preset, CHUTES_BY_GEMINI otherwise

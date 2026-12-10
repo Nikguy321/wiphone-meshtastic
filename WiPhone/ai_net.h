@@ -236,8 +236,8 @@ typedef struct {
   uint32_t waitUntilMs;     // a retry's wait ends then (0 = not waiting): the countdown
   int      attempt;         // requests made so far
   char     stage[128];      // "Asking Gemini...", "Google is busy - trying again..."
-  char     label[GEM_LABEL_MAX];   // the model being asked ("Flash", "DeepSeek V4 Flash")
-  char     shortName[24];   // ...its short name ("V4 Flash"; "" for Gemini): the countdown's row
+  char     label[GEM_LABEL_MAX];   // the model being asked ("Flash", "DeepSeek V4.1 Flash")
+  char     shortName[24];   // ...its short name ("V4.1 Flash"; "" for Gemini): the countdown's row
 } AiProgress;
 void aiProgress(AiProgress* out);
 const char* aiPendingQuestion();          // LOOP TASK: the question in flight, or NULL

@@ -375,7 +375,7 @@ static bool writeFile(const char* path, const char* tmp, const char* data, size_
   return SD.rename(tmp, path);
 }
 
-/* D-175: the short name of the model being asked ("V4 Flash"), for the countdown's row. */
+/* D-175: the short name of the model being asked ("V4.1 Flash"), for the countdown's row. */
 static void progShort(const char* shortName) {
   if (!s_m) {
     return;

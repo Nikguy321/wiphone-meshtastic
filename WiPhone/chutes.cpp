@@ -130,16 +130,35 @@ enum { P_V4FLASH = 0, P_KIMI, P_KIMI_THINK, P_GLM };
 /* Nick's menu (2026-10-18, COVEY's study: eight questions each, every answer read by hand), the
  * WiPhone's max_tokens (D-175: a 4,096-byte ASCII answer and 24 KB of text, so less room than COVEY's
  * 2000/1200/4096/1200). Thinking counts against max_tokens. Off measured 0 reasoning tokens on all
- * four; V4 Flash thinks ~200-300 tokens for ~2 s, Kimi careful ~15 s. */
+ * four D-175 models.
+ *
+ * D-195 (2026-12-10, COVEY's swap of 12-09): Chutes removes V4 Flash 0731, Kimi K2.6 and GLM 5.1 on
+ * 2026-12-11. The ids, chains, thinking, sampling, max_tokens and waits stay, so a saved pick (NVS
+ * ai_model, chutes.txt model=) asks the replacement: v4flash = DeepSeek V4.1 Flash (Chutes' named
+ * replacement for V4 Flash), kimi and kimi_think = Qwen 4 35B (still ONE model id, so the twin rule
+ * holds: a 404 on one marks both gone), glm = GLM 5.2. COVEY's eval2.py: V4.1 Flash and Qwen 4 8/8
+ * with thinking off and 4/4 with it on, GLM 5.2 7/8 (one server 502); through COVEY's client Qwen 4
+ * careful answered 14 of 14 in 2-8 s, while Ergo careful went silent past 25 s in 1 of 14 - why the
+ * kimi pair is on Qwen 4, not Ergo. V4.1 Flash writes ~20-30 tokens a second (V4 Flash ~100): its
+ * 1,500 tokens take ~75 s at 20 a second, inside its 120 s wait. GLM 5.2 is often slow to start (its
+ * note says so): of 22 tries through COVEY's client 5 sent nothing for 25 s and were cut off there,
+ * real start unknown. This phone waits 60 s for glm's WHOLE answer, not its first word, so that tail
+ * decides a timeout (and the fallback to Qwen 4). Labels, short names and notes are COVEY's but ONE:
+ * kimi_think's short is "Qwen think", not "Qwen 4 careful". The short name is the D-176 compose title
+ * "<short> + web", and the header leaves a title 130 px (131 beside the battery, Wi-Fi and a "00:00"
+ * clock): "Qwen 4 careful + web" is 147 px, "Qwen careful + web" (the version dropped, as "Kimi
+ * careful" was made) still 136, "Qwen think + web" 122 (Akrobat Bold 18; test_chutes and
+ * test_websearch measure every short). "think" is the preset's own id word. Its label stays "Qwen 4
+ * careful". */
 static const ChutesPreset PRESETS[CHUTES_PRESETS] = {
-  { "v4flash", "DeepSeek V4 Flash", "V4 Flash", "deepseek-ai/DeepSeek-V4-Flash-0731-TEE", true, "0.7", "0.95",
-    1500, CHUTES_WAIT_THINK_MS, "thinks briefly - best all-round", "", { P_KIMI, P_GLM } },
-  { "kimi", "Kimi K2.6", "Kimi", "moonshotai/Kimi-K2.6-TEE", false, "0.6", "0.95",
+  { "v4flash", "DeepSeek V4.1 Flash", "V4.1 Flash", "dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE", true,
+    "0.7", "0.95", 1500, CHUTES_WAIT_THINK_MS, "thinks briefly - best all-round", "", { P_KIMI, P_GLM } },
+  { "kimi", "Qwen 4", "Qwen 4", "Qwen/Qwen4-35B-A3B-TEE", false, "0.6", "0.95",
     1000, CHUTES_WAIT_MS, "fast, no thinking, wide knowledge", "", { P_V4FLASH, P_GLM } },
-  { "kimi_think", "Kimi K2.6 careful", "Kimi careful", "moonshotai/Kimi-K2.6-TEE", true, "1.0", "0.95",
-    3000, CHUTES_WAIT_THINK_MS, "thinks it through, about 15 s", "", { P_V4FLASH, P_KIMI } },
-  { "glm", "GLM 5.1", "GLM", "zai-org/GLM-5.1-TEE", false, "0.6", "0.95",
-    1000, CHUTES_WAIT_MS, "a second opinion; slow when busy", "", { P_KIMI, P_V4FLASH } },
+  { "kimi_think", "Qwen 4 careful", "Qwen think", "Qwen/Qwen4-35B-A3B-TEE", true, "1.0", "0.95",
+    3000, CHUTES_WAIT_THINK_MS, "thinks it through, about 5 s", "", { P_V4FLASH, P_KIMI } },
+  { "glm", "GLM 5.2", "GLM", "zai-org/GLM-5.2-TEE", false, "0.6", "0.95",
+    1000, CHUTES_WAIT_MS, "a second opinion; often slow to start", "", { P_KIMI, P_V4FLASH } },
 };
 
 const ChutesPreset* chutesPreset(int i) {
@@ -451,8 +470,9 @@ size_t chutesBuildRequest(int preset, const GeminiTurnPair* ctx, int nCtx, const
   snprintf(num, sizeof(num), ",\"max_tokens\":%d,\"temperature\":%s,\"top_p\":%s,\"seed\":%lu,\"stream\":false",
            p->maxTokens, p->temperature, p->topP, (unsigned long)seed);
   wStr(&w, num);
-  /* Both spellings of the switch (measured: "thinking" is Kimi's and DeepSeek's, "enable_thinking"
-   * GLM's; a template ignores the one it does not know). */
+  /* Both spellings of the switch (measured 2026-10-18: "thinking" was Kimi K2.6's and DeepSeek's,
+   * "enable_thinking" GLM 5.1's; COVEY sends both to the D-195 models too, 4/4 with thinking on,
+   * 2026-12-09; a template ignores the one it does not know). */
   wStr(&w, p->think ? ",\"chat_template_kwargs\":{\"enable_thinking\":true,\"thinking\":true}}"
                     : ",\"chat_template_kwargs\":{\"enable_thinking\":false,\"thinking\":false}}");
   return wEnd(&w);
@@ -500,8 +520,9 @@ static int parseMessage(Js* j, char* text, size_t textCap, size_t* tlen, ChutesR
         return -1;                               // null: all of it was thinking ("length")
       }
     } else if (!strcmp(key, "reasoning_content") || !strcmp(key, "reasoning")) {
-      /* The thinking (Kimi sends it under both names): skipped UNREAD - never the answer, never
-       * kept, never sent back. Only that it came. */
+      /* The thinking (Kimi K2.6 sent it under both names; the D-195 models send one or the other,
+       * none inline - COVEY, 2026-12-09, thinking on): skipped UNREAD - never the answer, never kept,
+       * never sent back. Only that it came. */
       jsWs(j);
       if (j->p < j->e && *j->p == '"') out->thought = true;
       if (!jsSkip(j)) return -1;
@@ -550,10 +571,23 @@ size_t chutesStripThink(char* text, bool templateOpened) {
     memmove(text, close + 8, strlen(close + 8) + 1);
     templateOpened = false;                      // the model opened its own: the prompt did not
   }
+  /* A LONE </think> FIRST (the D-195 review, 2026-12-10: COVEY's ThinkFilter drops it for every
+   * preset): the thinking went to a field of its own, or there was none, and only its closing tag
+   * came. Dropped whoever asked - thinking off too: only blanks are before it, so no word of an
+   * answer goes with it (a </think> further on is the rule below's: kept unless the template opened
+   * the tag). Not seen from Chutes yet - the D-195 models' thinking-off bodies were never captured
+   * (HANDOFF) - but kept, it would start every Qwen 4 and GLM 5.2 answer: on screen, in the saved
+   * chat and sent back as context. */
+  char* s = text;
+  while (*s == ' ' || *s == '\n' || *s == '\r' || *s == '\t') s++;
+  if (strncasecmp(s, "</think>", 8) == 0) {
+    memmove(text, s + 8, strlen(s + 8) + 1);
+    templateOpened = false;                      // the prompt-opened tag's close, if any: it is gone
+  }
   /* The template opened the tag in the PROMPT: "...thinking...</think>answer". All up to the FIRST
    * </think> is thinking, whatever is in it (a "<think>" too). Only when the caller says so - a
-   * thinking preset whose thinking came in no field of its own: never Kimi's or GLM's answer with
-   * thinking off, which may name the tag. */
+   * thinking preset whose thinking came in no field of its own: never the answer of a preset with
+   * thinking off (kimi, glm), which may name the tag. */
   if (templateOpened) {
     char* close = cFindNoCase(text, "</think>");
     if (close) {
@@ -653,8 +687,8 @@ size_t chutesAnswerText(const ChutesReply* r, int preset, const char* text, cons
   g.retryDelayS = -1;
   g.textTruncated = r && r->textTruncated;
   cCopy(g.finish, sizeof(g.finish), (!strcmp(f, "length") || finishFailed(f)) ? "MAX_TOKENS" : "STOP");
-  /* Kimi starts its content with a space (measured), and a stripped <think> leaves the blank lines
-   * after it: the cleaner keeps a line's leading spaces as indentation, so they go here. */
+  /* Kimi K2.6 started its content with a space (measured 2026-10-18), and a stripped <think> leaves
+   * the blank lines after it: the cleaner keeps a line's leading spaces as indentation, so they go here. */
   while (text && (*text == ' ' || *text == '\n' || *text == '\r' || *text == '\t')) {
     text++;
   }
@@ -938,8 +972,9 @@ int chutesAnsweredBy(const char* label) {
   if (!label || !label[0]) {
     return CHUTES_BY_UNKNOWN;
   }
-  /* chutesAnswerLabel's: a preset's label first (whole: "Kimi K2.6", not "Kimi"), alone or before
-   * " was busy - ..." - or its word for no preset. Case and all, as it writes them. */
+  /* chutesAnswerLabel's: a preset's label first (whole: "GLM 5.2", not "GLM"), alone or before
+   * " was busy - ..." - or its word for no preset. Case and all, as it writes them. A label a preset
+   * wrote under an earlier name (D-195: "Kimi K2.6", "GLM 5.1"...) is no preset's: UNKNOWN, below. */
   if (!strcmp(label, "Chutes")) {
     return CHUTES_BY_CHUTES;
   }
@@ -1017,11 +1052,13 @@ size_t chutesRetryNote(int choice, char* out, size_t cap) {
 }
 
 const char* const CHUTES_KEYINFO_NOTES[] = {
-  "Chutes (optional, paid) runs DeepSeek, Kimi and GLM. On a computer make an account at chutes.ai and "
+  "Chutes (optional, paid) runs DeepSeek, Qwen and GLM. On a computer make an account at chutes.ai and "
   "create an API key (it starts cpk_).",
   "Make a text file named chutes.txt with one line: key=YOUR_KEY and put it in the API Keys folder, the "
   "same ways as gemini.txt.",
-  "Optional lines: model=v4flash (or kimi, kimi_think, glm) until Menu > Model is set; lookup=off.",
+  /* D-195 (2026-12-10): the ids are the first models' names, kept so a saved pick keeps working. */
+  "Optional lines: model=v4flash (or kimi, kimi_think, glm) until Menu > Model is set; lookup=off. "
+  "kimi is Qwen 4 and kimi_think is Qwen 4 careful.",
   "Questions to a Chutes model go to Chutes (llm.chutes.ai), whose models run on rented GPUs, never "
   "to Google. The key stays on the card, is never shown and goes only to Chutes.",
   /* The X4's review (2026-10-19): true only since a topic never spans the two (chutesTopicDue). */

@@ -1249,7 +1249,7 @@ static void testTurn() {
   group("the block is never stored: the chat keeps the plain question and the answer");
   static GeminiChat chat;
   geminiChatClear(&chat);
-  geminiChatAdd(&chat, 1792411200LL, true, false, "V4 Flash", "Marathon best weapon", a);
+  geminiChatAdd(&chat, 1792411200LL, true, false, "DeepSeek V4.1 Flash", "Marathon best weapon", a);
   const size_t sn = geminiChatSave(&chat, NULL, 0);
   std::string saved(sn + 1, '\0');
   geminiChatSave(&chat, &saved[0], sn + 1);
@@ -1393,13 +1393,20 @@ static void testScreen() {
   if (wrapRows(&f18, WEB_SUMMARY_SRC, 228) != 1 || !allGlyphs(&f18, WEB_SUMMARY_SRC)) nt = false;
   ok(nt, "every note, and \"Web: Tavily summary\": 2 rows at most, no hollow boxes");
   ok(wrapRows(&f16, WEB_STAGE, 228) == 1 && !strcmp(WEB_STAGE, "Searching the web..."), "\"Searching the web...\": one row");
-  const char* shorts[] = { "Gemini", "V4 Flash", "Kimi", "Kimi careful", "GLM" };
+  /* chutes.cpp's short names (D-195, 2026-12-10; test_chutes measures them from the table itself):
+   * kimi_think's is "Qwen think" because COVEY's "Qwen 4 careful + web" is 147 px. */
+  const char* shorts[] = { "Gemini", "V4.1 Flash", "Qwen 4", "Qwen think", "GLM" };
   int worst = 0;
+  const char* worstShort = "";
   for (const char* s : shorts) {
     snprintf(b, sizeof(b), "%s + web", s);       // app_ai.cpp's COMPOSE title for a web question
-    if (textWidth(&f18, b) > worst) worst = textWidth(&f18, b);
+    if (textWidth(&f18, b) > worst) {
+      worst = textWidth(&f18, b);
+      worstShort = s;
+    }
   }
-  printf("      the widest compose title \"Kimi careful + web\": %d px (\"Ask Kimi careful\" is 110)\n", worst);
+  printf("      the widest compose title \"%s + web\": %d px (\"Ask Kimi careful + web\" was 155, \"Kimi careful + "
+         "web\" 127)\n", worstShort, worst);
   ok(worst <= 130, "\"<short> + web\" fits the header beside the icons and clock (130 px; \"Ask ... + web\" was 155)");
 }
 

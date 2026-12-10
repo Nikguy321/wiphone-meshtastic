@@ -521,8 +521,8 @@ converted into `/maps/elev` on the card on the Mac, or fetched by the phone itse
 on the keypad, over WiFi. It needs **your own API key**. A key is free, and nothing is built into
 the firmware: this repo is public, so the key lives only on your phone's card.
 
-**Optional (0.9.82-NH dev):** it can instead ask one of four open models on **Chutes** (DeepSeek V4
-Flash, Kimi K2.6, Kimi K2.6 careful, GLM 5.1) with **your own Chutes key** - see
+**Optional (0.9.82-NH dev):** it can instead ask one of four open models on **Chutes** (DeepSeek V4.1
+Flash, Qwen 4, Qwen 4 careful, GLM 5.2) with **your own Chutes key** - see
 [Chutes (optional, your own key)](#chutes-optional-your-own-key) below. Without a `chutes.txt` on the
 card nothing changes: the AI is Gemini, exactly as before.
 
@@ -629,7 +629,7 @@ lines, a BOM, Windows line endings, quotes and spaces around `=` are all fine.
 
 ### Chutes (optional, your own key)
 
-[Chutes](https://chutes.ai) runs open models (DeepSeek, Kimi, GLM) behind an API like OpenAI's. It is
+[Chutes](https://chutes.ai) runs open models (DeepSeek, Qwen, GLM) behind an API like OpenAI's. It is
 **paid** - pay as you go, or a monthly plan with a daily number of requests - and a short question
 costs a fraction of a cent. Nothing about it is in the firmware but four model names and the root
 certificates: you bring your own key, and a phone without one never talks to Chutes.
@@ -653,23 +653,32 @@ certificates: you bring your own key, and a phone without one never talks to Chu
    `key: set (N chars)` - the length only. (A `cpk_` key put in `gemini.txt` by mistake is refused
    there - Key info says `this is a Chutes key - put it in chutes.txt` - so it never goes to Google.)
 3. **AI → Menu → Model** picks who answers. With a Chutes key and nothing picked yet, it is
-   **DeepSeek V4 Flash**; without one it is Gemini. The choice is kept (it survives a restart and a
-   new card), and the compose screen says who you are asking (`Ask V4 Flash`). OK on the model
+   **DeepSeek V4.1 Flash**; without one it is Gemini. The choice is kept (it survives a restart and a
+   new card), and the compose screen says who you are asking (`Ask V4.1 Flash`). OK on the model
    already in use changes nothing, so the default stays the default. If the model in use has lost
    its key file (say `chutes.txt` was removed) while the other one is there, Key info - where the
    app then opens - has a **Model:** row to pick another, and Back goes to the chat.
 
 | Model | What it is like |
 |---|---|
-| **DeepSeek V4 Flash** | thinks briefly - best all-round (the default with a Chutes key) |
-| **Kimi K2.6** | fast, no thinking, wide knowledge |
-| **Kimi K2.6 careful** | thinks it through, about 15 s |
-| **GLM 5.1** | a second opinion; slow when busy |
+| **DeepSeek V4.1 Flash** | thinks briefly - best all-round (the default with a Chutes key) |
+| **Qwen 4** | fast, no thinking, wide knowledge |
+| **Qwen 4 careful** | thinks it through, about 5 s (`Qwen think` on Menu > AI's Model row and in the compose title, for room) |
+| **GLM 5.2** | a second opinion; often slow to start (in December 2026 tests 5 tries in 22 sent nothing for 25 s; the phone waits up to 60 s for its whole answer) |
 | **Gemini Flash** | Google, free daily limit (as above) |
+
+**December 2026:** Chutes removes DeepSeek V4 Flash (0731), Kimi K2.6 and GLM 5.1 on 2026-12-11, so
+the presets now ask DeepSeek V4.1 Flash (Chutes' named replacement), Qwen 4 35B (both Qwen rows, one
+model) and GLM 5.2, the picks COVEY tested on 12-09. A phone still on an earlier build gets "... is
+not offered by Chutes any more" from 12-11 until it is updated (Gemini Flash still answers). The
+preset ids did not change, so a saved pick or a `model=` line asks the replacement with nothing to
+redo. A topic holding answers saved under the old names ends at the update: the first question after
+it starts a new topic, and those answers are not sent with it (they stay on screen).
 
 **Optional lines** in `chutes.txt`: `model=v4flash` (or `kimi`, `kimi_think`, `glm`) - the model to
 use until you pick one in the menu - and `lookup=off` (no Wikipedia lookup; on by default). The same
-comment, quote and line-ending rules as `gemini.txt`.
+comment, quote and line-ending rules as `gemini.txt`. The ids are the first models' names, kept so a
+saved pick keeps working: `kimi` is Qwen 4, `kimi_think` is Qwen 4 careful.
 
 **How it behaves.** Everything else is the same as with Gemini: today's date, the Wikipedia lookup,
 the chat and its topics, plain ASCII answers (the models' private "thinking" is never shown or
@@ -677,17 +686,20 @@ kept). One difference: **a topic never spans Gemini and Chutes**. The first ques
 one starts a new topic, even after a restart. **Menu** then says `The next question starts a new
 topic`, and `ai model` on the console says it too. Moving between the Chutes models keeps the topic.
 An answer the model gave up partway through (Chutes says `abort` or `error`) ends `(cut short)`. If
-it stopped itself, the answer ends `(stopped - GLM 5.1 declined to finish)`. Neither is kept as a
+it stopped itself, the answer ends `(stopped - GLM 5.2 declined to finish)`. Neither is kept as a
 whole answer. Chutes answers are not streamed: the whole answer arrives at once - 1-7 s measured
-from a computer, plus the phone's own few seconds of secure connection.
+from a computer in October, plus the phone's own few seconds of secure connection. DeepSeek V4.1
+Flash writes about a quarter as fast as V4 Flash did (about 20-30 tokens a second against about
+100, measured by COVEY in December 2026), so a long answer from it takes longer to arrive.
 The phone waits up to 60 s (120 s for the two thinking models). If a model is **busy** (Chutes says
 too many requests, or a server error) it is asked once more after 2.5 s, then the **next model**
 once; if it sends **nothing in time** (and **Retry if it times out** is on) the next model is asked
 at once; if Chutes says the model is **gone**, the next model is asked and the phone skips the gone
 one until a restart. Never more than two models for one question, and never Gemini in place of
-Chutes. The line under the answer then says what happened: `GLM 5.1 was busy - Kimi K2.6 answered`.
-The order: V4 Flash → Kimi → GLM; Kimi → V4 Flash → GLM; Kimi careful → V4 Flash → Kimi;
-GLM → Kimi → V4 Flash.
+Chutes. The line under the answer then says what happened: `GLM 5.2 was busy - Qwen 4 answered`.
+The order: V4.1 Flash → Qwen 4 → GLM; Qwen 4 → V4.1 Flash → GLM; Qwen 4 careful → V4.1 Flash →
+Qwen 4; GLM → Qwen 4 → V4.1 Flash. Qwen 4 and Qwen 4 careful are one model: if Chutes says it is
+gone, both are skipped.
 
 **Privacy.** Your questions (and the earlier ones of the topic) go to Chutes, whose models run on
 GPUs rented from third parties, not to Google. A topic never spans the two providers: the earlier
@@ -799,7 +811,7 @@ then shows what came back.
 | `Chutes: your plan's daily requests or balance are used up - check chutes.ai` | Your plan's requests for today, or your balance, ran out. |
 | `Chutes is busy right now - try again in a minute` | Busy after the retry and the next model. A model that gave up before its first word counts as busy, and so does a reply with nothing the phone can show that does not say it was finished. |
 | `... is not offered by Chutes any more` | Chutes stopped serving that model; pick another in **Menu → Model** (a firmware update brings new ones). |
-| `... ran out of room before answering - ask for less` | A thinking model spent the whole answer on thinking: ask a shorter question, or pick Kimi K2.6. |
+| `... ran out of room before answering - ask for less` | A thinking model spent the whole answer on thinking: ask a shorter question, or pick Qwen 4. |
 | An answer ending `(cut short)` | The model stopped early: it ran out of room, the answer was too long to keep, or Chutes gave up partway (`abort`, `error`). Ask again, or ask for less. |
 | An answer ending `(stopped - <model> declined to finish)` | The model stopped itself partway (Chutes' `content_filter`). |
 | `... declined to answer` | The model stopped itself before saying anything. |

@@ -171,8 +171,9 @@ void AiApp::enterState(AiState s) {
     buildConfirm();
     break;
   case AI_COMPOSE:
-    /* "Ask Gemini", as before - or (D-176) "Kimi careful + web" for a web question (test_websearch
-     * measures every one: "Ask Kimi careful + web" ran into the header's icons). */
+    /* "Ask Gemini", as before - or (D-176) "Qwen think + web" for a web question (test_websearch and
+     * test_chutes measure every one against the header's 130 px: "Ask Kimi careful + web" ran into the
+     * header's icons; D-195's kimi_think is "Qwen think" because "Qwen 4 careful + web" would too). */
     snprintf(title, sizeof(title), askWeb ? "%s + web" : "Ask %s", chutesChoiceShort(aiModelChoice()));
     header->setTitle(title);
     // "Clear", not "Cancel": the key under it is BACK, which is backspace in a text field.
@@ -247,8 +248,10 @@ void AiApp::buildMenu() {
 }
 
 /* D-175: the five choices, a row each with its note under it (Akrobat 20 over Akrobat 16, five to a
- * screen like Meshtastic's lists - test_chutes measures them; two of COVEY's notes are wider than the
- * row and scroll when selected). A row whose key file is missing says so instead of its note. */
+ * screen like Meshtastic's lists - test_chutes measures them and requires that no note is wider than
+ * the row, so none scrolls or is cut; the widest, glm's "a second opinion; often slow to start"
+ * (D-195), is 232 of 232 px, drawn whole at <=). A row whose key file is missing says so instead of
+ * its note. */
 void AiApp::buildModels() {
   menu = new MenuWidget(0, header->height(), lcd.width(), lcd.height() - header->height() - footer->height(),
                         NULL, fonts[AKROBAT_BOLD_20], N_MENU_ITEMS, 8);
@@ -499,7 +502,7 @@ void AiApp::buildTranscript() {
   builtPending = pending != NULL;
   if ((!c || c->n == 0) && !pending) {
     segAdd(SEG_META);
-    const char* who = chutesChoiceShort(aiModelChoice());   // "Gemini", as before, or "V4 Flash"...
+    const char* who = chutesChoiceShort(aiModelChoice());   // "Gemini", as before, or "V4.1 Flash"...
     put("Ask ");
     put(who);
     put(" anything.\n\nOK: type a question.\nMenu: Model, New topic, Clear chat, Key info.\n"
@@ -643,7 +646,7 @@ void AiApp::drawStatus() {
     snprintf(line, sizeof(line), "%s - %u s - again in %u s", prog.label[0] ? prog.label : "Gemini",
              (unsigned)secs, again);
     if (prog.shortName[0] && lcd.textWidth(line) > w) {
-      /* D-175: "DeepSeek V4 Flash - 12 s - again in 3 s" is wider than the box: the short name
+      /* D-175: "DeepSeek V4.1 Flash - 12 s - again in 3 s" is wider than the box: the short name
        * (test_chutes measures both). */
       snprintf(line, sizeof(line), "%s - %u s - again in %u s", prog.shortName, (unsigned)secs, again);
     }
