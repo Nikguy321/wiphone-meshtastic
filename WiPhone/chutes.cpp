@@ -141,24 +141,35 @@ enum { P_V4FLASH = 0, P_KIMI, P_KIMI_THINK, P_GLM };
  * careful answered 14 of 14 in 2-8 s, while Ergo careful went silent past 25 s in 1 of 14 - why the
  * kimi pair is on Qwen 4, not Ergo. V4.1 Flash writes ~20-30 tokens a second (V4 Flash ~100): its
  * 1,500 tokens take ~75 s at 20 a second, inside its 120 s wait. GLM 5.2 is often slow to start (its
- * note says so): of 22 tries through COVEY's client 5 sent nothing for 25 s and were cut off there,
- * real start unknown. This phone waits 60 s for glm's WHOLE answer, not its first word, so that tail
- * decides a timeout (and the fallback to Qwen 4). Labels, short names and notes are COVEY's but ONE:
+ * D-195 note said so): of 22 tries through COVEY's client 5 sent nothing for 25 s and were cut off
+ * there, real start unknown. This phone waits 60 s for glm's WHOLE answer, not its first word, so that
+ * tail decides a timeout (and the fallback to Qwen 4). Labels, short names and notes are COVEY's but ONE:
  * kimi_think's short is "Qwen think", not "Qwen 4 careful". The short name is the D-176 compose title
  * "<short> + web", and the header leaves a title 130 px (131 beside the battery, Wi-Fi and a "00:00"
  * clock): "Qwen 4 careful + web" is 147 px, "Qwen careful + web" (the version dropped, as "Kimi
  * careful" was made) still 136, "Qwen think + web" 122 (Akrobat Bold 18; test_chutes and
  * test_websearch measure every short). "think" is the preset's own id word. Its label stays "Qwen 4
- * careful". */
+ * careful".
+ *
+ * D-196 (2026-12-10, COVEY's of the same day; its docs/research/2026-12-09_models): glm = GLM 5.3
+ * Flash UNCENSORED TEE. GLM 5.2 had no instance at Chutes all that morning (18 tries, none answered).
+ * GLM 5.3 Flash thinks whatever the switch says - with nothing else sent it spent all 1,024 tokens
+ * thinking and wrote no word - so its request also says "reasoning_effort":"low" (the table's last
+ * field), which leaves it a line of thinking (27-68 characters in COVEY's probe). COVEY's
+ * eval2_effort.py, eval2.py's eight questions sent that way (at COVEY's 1,200 tokens; this phone's glm
+ * has 1,000): 8/8, a single question's first word in 0.5-3.4 s, four at once queued about 10 s on its
+ * one machine. Note and short name are COVEY's: "a second opinion; quick", and "GLM Flash", not "GLM
+ * 5.3" - that is another Chutes model, zai-org/GLM-5.3, with no TEE. "GLM Flash + web" is 113 px of
+ * the header's 130 (the label's "GLM 5.3 Flash + web" would be 137; test_chutes measures every short). */
 static const ChutesPreset PRESETS[CHUTES_PRESETS] = {
   { "v4flash", "DeepSeek V4.1 Flash", "V4.1 Flash", "dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE", true,
-    "0.7", "0.95", 1500, CHUTES_WAIT_THINK_MS, "thinks briefly - best all-round", "", { P_KIMI, P_GLM } },
+    "0.7", "0.95", 1500, CHUTES_WAIT_THINK_MS, "thinks briefly - best all-round", "", { P_KIMI, P_GLM }, NULL },
   { "kimi", "Qwen 4", "Qwen 4", "Qwen/Qwen4-35B-A3B-TEE", false, "0.6", "0.95",
-    1000, CHUTES_WAIT_MS, "fast, no thinking, wide knowledge", "", { P_V4FLASH, P_GLM } },
+    1000, CHUTES_WAIT_MS, "fast, no thinking, wide knowledge", "", { P_V4FLASH, P_GLM }, NULL },
   { "kimi_think", "Qwen 4 careful", "Qwen think", "Qwen/Qwen4-35B-A3B-TEE", true, "1.0", "0.95",
-    3000, CHUTES_WAIT_THINK_MS, "thinks it through, about 5 s", "", { P_V4FLASH, P_KIMI } },
-  { "glm", "GLM 5.2", "GLM", "zai-org/GLM-5.2-TEE", false, "0.6", "0.95",
-    1000, CHUTES_WAIT_MS, "a second opinion; often slow to start", "", { P_KIMI, P_V4FLASH } },
+    3000, CHUTES_WAIT_THINK_MS, "thinks it through, about 5 s", "", { P_V4FLASH, P_KIMI }, NULL },
+  { "glm", "GLM 5.3 Flash", "GLM Flash", "dealignai/GLM-5.3-Flash-UNCENSORED-TEE", false, "0.6", "0.95",
+    1000, CHUTES_WAIT_MS, "a second opinion; quick", "", { P_KIMI, P_V4FLASH }, "low" },
 };
 
 const ChutesPreset* chutesPreset(int i) {
@@ -473,8 +484,17 @@ size_t chutesBuildRequest(int preset, const GeminiTurnPair* ctx, int nCtx, const
   /* Both spellings of the switch (measured 2026-10-18: "thinking" was Kimi K2.6's and DeepSeek's,
    * "enable_thinking" GLM 5.1's; COVEY sends both to the D-195 models too, 4/4 with thinking on,
    * 2026-12-09; a template ignores the one it does not know). */
-  wStr(&w, p->think ? ",\"chat_template_kwargs\":{\"enable_thinking\":true,\"thinking\":true}}"
-                    : ",\"chat_template_kwargs\":{\"enable_thinking\":false,\"thinking\":false}}");
+  wStr(&w, p->think ? ",\"chat_template_kwargs\":{\"enable_thinking\":true,\"thinking\":true}"
+                    : ",\"chat_template_kwargs\":{\"enable_thinking\":false,\"thinking\":false}");
+  /* D-196: the preset's reasoning_effort after the switch, still inside the body's one object (its "}"
+   * comes last, below) - glm's "low", since GLM 5.3 Flash ignores the switch. The word is the table's
+   * own literal, never from a file or a user, so it goes as it is, unescaped. */
+  if (p->effort && *p->effort) {
+    wStr(&w, ",\"reasoning_effort\":\"");
+    wStr(&w, p->effort);
+    wStr(&w, "\"");
+  }
+  wStr(&w, "}");
   return wEnd(&w);
 }
 
@@ -576,8 +596,9 @@ size_t chutesStripThink(char* text, bool templateOpened) {
    * came. Dropped whoever asked - thinking off too: only blanks are before it, so no word of an
    * answer goes with it (a </think> further on is the rule below's: kept unless the template opened
    * the tag). Not seen from Chutes yet - the D-195 models' thinking-off bodies were never captured
-   * (HANDOFF) - but kept, it would start every Qwen 4 and GLM 5.2 answer: on screen, in the saved
-   * chat and sent back as context. */
+   * (HANDOFF), nor one of D-196's GLM 5.3 Flash on "low" - but kept, it would start every answer of
+   * the presets with thinking off (Qwen 4, GLM 5.3 Flash): on screen, in the saved chat and sent back
+   * as context. */
   char* s = text;
   while (*s == ' ' || *s == '\n' || *s == '\r' || *s == '\t') s++;
   if (strncasecmp(s, "</think>", 8) == 0) {
@@ -972,9 +993,10 @@ int chutesAnsweredBy(const char* label) {
   if (!label || !label[0]) {
     return CHUTES_BY_UNKNOWN;
   }
-  /* chutesAnswerLabel's: a preset's label first (whole: "GLM 5.2", not "GLM"), alone or before
-   * " was busy - ..." - or its word for no preset. Case and all, as it writes them. A label a preset
-   * wrote under an earlier name (D-195: "Kimi K2.6", "GLM 5.1"...) is no preset's: UNKNOWN, below. */
+  /* chutesAnswerLabel's: a preset's label first (whole: "GLM 5.3 Flash", not its short "GLM Flash"),
+   * alone or before " was busy - ..." - or its word for no preset. Case and all, as it writes them. A
+   * label a preset wrote under an earlier name (D-195: "Kimi K2.6", "GLM 5.1"...; D-196: "GLM 5.2") is
+   * no preset's: UNKNOWN, below. */
   if (!strcmp(label, "Chutes")) {
     return CHUTES_BY_CHUTES;
   }

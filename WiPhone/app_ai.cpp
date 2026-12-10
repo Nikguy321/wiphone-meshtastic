@@ -249,8 +249,9 @@ void AiApp::buildMenu() {
 
 /* D-175: the five choices, a row each with its note under it (Akrobat 20 over Akrobat 16, five to a
  * screen like Meshtastic's lists - test_chutes measures them and requires that no note is wider than
- * the row, so none scrolls or is cut; the widest, glm's "a second opinion; often slow to start"
- * (D-195), is 232 of 232 px, drawn whole at <=). A row whose key file is missing says so instead of
+ * the row, so none scrolls or is cut; the widest, kimi's "fast, no thinking, wide knowledge", is 213
+ * of 232 px since D-196 made glm's "a second opinion; quick" - D-195's "a second opinion; often slow
+ * to start" was 232 of 232, drawn whole at <=). A row whose key file is missing says so instead of
  * its note. */
 void AiApp::buildModels() {
   menu = new MenuWidget(0, header->height(), lcd.width(), lcd.height() - header->height() - footer->height(),

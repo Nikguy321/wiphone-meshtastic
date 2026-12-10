@@ -1394,8 +1394,9 @@ static void testScreen() {
   ok(nt, "every note, and \"Web: Tavily summary\": 2 rows at most, no hollow boxes");
   ok(wrapRows(&f16, WEB_STAGE, 228) == 1 && !strcmp(WEB_STAGE, "Searching the web..."), "\"Searching the web...\": one row");
   /* chutes.cpp's short names (D-195, 2026-12-10; test_chutes measures them from the table itself):
-   * kimi_think's is "Qwen think" because COVEY's "Qwen 4 careful + web" is 147 px. */
-  const char* shorts[] = { "Gemini", "V4.1 Flash", "Qwen 4", "Qwen think", "GLM" };
+   * kimi_think's is "Qwen think" because COVEY's "Qwen 4 careful + web" is 147 px. D-196: glm's is
+   * "GLM Flash" (GLM 5.3 Flash; "GLM 5.3" would name another Chutes model). */
+  const char* shorts[] = { "Gemini", "V4.1 Flash", "Qwen 4", "Qwen think", "GLM Flash" };
   int worst = 0;
   const char* worstShort = "";
   for (const char* s : shorts) {

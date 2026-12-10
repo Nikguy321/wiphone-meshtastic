@@ -13,6 +13,10 @@
  * (2026-12-10): the presets ask the models that replace the three Chutes removes on 2026-12-11
  * (DeepSeek V4.1 Flash, Qwen 4 for the kimi pair - still one id - and GLM 5.2), the D-175 labels a
  * saved chat holds are "a preset renamed since", and every short name fits the header's titles.
+ * D-196 (the same day): glm asks GLM 5.3 Flash (short "GLM Flash"), its body - and only its - says
+ * "reasoning_effort":"low", every preset's body is ONE JSON value by RFC 8259's grammar too (strictly:
+ * json_read's reader skips brackets), bare or with context and both backgrounds, and D-195's GLM 5.2
+ * labels are "a preset renamed since" too.
  *
  * WHY THIS IS WORTH A SUITE: every failure here is quiet on the phone. A Bearer header to the wrong
  * host hands the key away; a parser that keeps the error's text puts a 402's wallet address on the
@@ -95,6 +99,103 @@ static bool oneJsonValue(const char* s) {
   if (!jsSkip(&j)) return false;
   jsWs(&j);
   return j.p == j.e;
+}
+
+/* ...and the whole of `s` is JSON by RFC 8259's grammar, strictly (D-196, the review). json_read's
+ * reader checks every string, but skips an object or an array by its brackets alone, so a stray or a
+ * missing comma, a missing colon or crossed brackets pass it - and Chutes, which reads the body as
+ * strict JSON, would refuse the question. */
+static void sjWs(const char** p, const char* e) {
+  while (*p < e && (**p == ' ' || **p == '\t' || **p == '\n' || **p == '\r')) (*p)++;
+}
+static bool sjDigits(const char** p, const char* e) {
+  const char* s = *p;
+  while (*p < e && isdigit((unsigned char)**p)) (*p)++;
+  return *p > s;
+}
+static bool sjString(const char** p, const char* e) {
+  if (*p >= e || **p != '"') return false;
+  for ((*p)++; *p < e;) {
+    const unsigned char c = (unsigned char)*(*p)++;
+    if (c == '"') return true;
+    if (c < 0x20) return false;                  // a raw control character
+    if (c != '\\') continue;
+    if (*p >= e) return false;
+    const char x = *(*p)++;
+    if (x == 'u') {
+      for (int k = 0; k < 4; k++, (*p)++) {
+        if (*p >= e || !isxdigit((unsigned char)**p)) return false;
+      }
+    } else if (x == '\0' || !strchr("\"\\/bfnrt", x)) {
+      return false;
+    }
+  }
+  return false;
+}
+static bool sjValue(const char** p, const char* e, int depth) {
+  sjWs(p, e);
+  if (*p >= e || depth > 32) return false;
+  const char c = **p;
+  if (c == '{' || c == '[') {
+    const char close = c == '{' ? '}' : ']';
+    (*p)++;
+    sjWs(p, e);
+    if (*p < e && **p == close) {
+      (*p)++;
+      return true;
+    }
+    for (;;) {
+      if (c == '{') {                            // "key":
+        sjWs(p, e);
+        if (!sjString(p, e)) return false;
+        sjWs(p, e);
+        if (*p >= e || **p != ':') return false;
+        (*p)++;
+      }
+      if (!sjValue(p, e, depth + 1)) return false;
+      sjWs(p, e);
+      if (*p < e && **p == ',') {
+        (*p)++;
+        continue;
+      }
+      if (*p < e && **p == close) {
+        (*p)++;
+        return true;
+      }
+      return false;
+    }
+  }
+  if (c == '"') return sjString(p, e);
+  for (const char* w : { "true", "false", "null" }) {
+    const size_t n = strlen(w);
+    if ((size_t)(e - *p) >= n && !strncmp(*p, w, n)) {
+      *p += n;
+      return true;
+    }
+  }
+  if (**p == '-') (*p)++;                        // a number: -?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?
+  if (*p < e && **p == '0') {
+    (*p)++;
+  } else if (*p >= e || **p < '1' || **p > '9' || !sjDigits(p, e)) {
+    return false;
+  }
+  if (*p < e && **p == '.') {
+    (*p)++;
+    if (!sjDigits(p, e)) return false;
+  }
+  if (*p < e && (**p == 'e' || **p == 'E')) {
+    (*p)++;
+    if (*p < e && (**p == '+' || **p == '-')) (*p)++;
+    if (!sjDigits(p, e)) return false;
+  }
+  return true;
+}
+static bool strictJson(const char* s) {
+  const char* p = s;
+  const char* e = s + strlen(s);
+  if (!sjValue(&p, e, 0)) return false;
+  sjWs(&p, e);
+  return p == e;
 }
 
 // ── fixtures: Chutes' real shapes (2026-10-18, non-streamed), texts changed ───────────────────
@@ -359,7 +460,7 @@ static void testPresets() {
       "0.95", 1500, 120000u, 1, 3 },
     { "kimi", "Qwen 4", "Qwen 4", "Qwen/Qwen4-35B-A3B-TEE", false, "0.6", "0.95", 1000, 60000u, 0, 3 },
     { "kimi_think", "Qwen 4 careful", "Qwen think", "Qwen/Qwen4-35B-A3B-TEE", true, "1.0", "0.95", 3000, 120000u, 0, 1 },
-    { "glm", "GLM 5.2", "GLM", "zai-org/GLM-5.2-TEE", false, "0.6", "0.95", 1000, 60000u, 1, 0 },
+    { "glm", "GLM 5.3 Flash", "GLM Flash", "dealignai/GLM-5.3-Flash-UNCENSORED-TEE", false, "0.6", "0.95", 1000, 60000u, 1, 0 },
   };
   bool same = true;
   for (int i = 0; i < CHUTES_PRESETS; i++) {
@@ -427,7 +528,7 @@ static void testChoice() {
   ok(!strcmp(chutesChoiceNote(0), "thinks briefly - best all-round") &&
      !strcmp(chutesChoiceNote(1), "fast, no thinking, wide knowledge") &&
      !strcmp(chutesChoiceNote(2), "thinks it through, about 5 s") &&
-     !strcmp(chutesChoiceNote(3), "a second opinion; often slow to start") &&
+     !strcmp(chutesChoiceNote(3), "a second opinion; quick") &&
      !strcmp(chutesChoiceNote(CHUTES_GEMINI), "Google, free daily limit"), "the notes are COVEY's");
   ok(!strcmp(chutesChoiceNeeds(1), "needs chutes.txt") && !strcmp(chutesChoiceNeeds(CHUTES_GEMINI), "needs gemini.txt"),
      "a row whose key file is missing says which file");
@@ -536,6 +637,14 @@ static void testRequest() {
           "\"temperature\":0.7,\"top_p\":0.95,\"seed\":12345,\"stream\":false,\"chat_template_kwargs\":"
           "{\"enable_thinking\":true,\"thinking\":true}}", "v4flash, no context: the exact body");
   ok(oneJsonValue(b.c_str()), "...one valid JSON value");
+  /* D-196 (the review): the strict check's own proof - what json_read's reader lets through (a trailing
+   * or a missing comma, a missing colon, crossed brackets, 01, tru) it refuses, as Chutes would. */
+  ok(strictJson(b.c_str()) && strictJson("{\"a\":[1,-2.5e3,0,true,false,null,\"x\\n\\u00e9\\\"\"],\"b\":{},\"c\":[]}") &&
+     !strictJson("{\"a\":1,}") && !strictJson("{\"a\":1 \"b\":2}") && !strictJson("{\"a\" 1}") &&
+     !strictJson("{\"a\":[1}]") && !strictJson("{\"a\":01}") && !strictJson("{\"a\":tru}") &&
+     !strictJson("{\"a\":\"\\q\"}") && !strictJson("{\"a\":\"\x01\"}") && !strictJson("{\"a\":1}}") && !strictJson(""),
+     "...and strictly (RFC 8259): a trailing or a missing comma, a missing colon, crossed brackets, 01, tru, a bad "
+     "escape, a raw control character or a second value is refused");
   b = build(1, NULL, 0, "q", NULL, "s", 7);
   ok(b.find("\"model\":\"Qwen/Qwen4-35B-A3B-TEE\"") != std::string::npos && b.find("\"max_tokens\":1000,") != std::string::npos &&
      b.find("\"temperature\":0.6,\"top_p\":0.95,\"seed\":7,") != std::string::npos &&
@@ -545,8 +654,22 @@ static void testRequest() {
      b.find("\"temperature\":1.0,") != std::string::npos && b.find("{\"enable_thinking\":true,\"thinking\":true}") != std::string::npos,
      "kimi_think: the same model, thinking ON, 3000, 1.0");
   b = build(3, NULL, 0, "q", NULL, "s", 7);
-  ok(b.find("\"model\":\"zai-org/GLM-5.2-TEE\"") != std::string::npos && b.find("\"max_tokens\":1000,") != std::string::npos &&
+  ok(b.find("\"model\":\"dealignai/GLM-5.3-Flash-UNCENSORED-TEE\"") != std::string::npos && b.find("\"max_tokens\":1000,") != std::string::npos &&
      b.find("\"enable_thinking\":false") != std::string::npos, "glm: thinking OFF, 1000");
+  /* D-196: GLM 5.3 Flash ignores the off switch, so ITS body (and only its) also holds the effort, inside the one JSON
+   * object: the switch's closing brace, then the effort, then the body's. */
+  ok(b.find("\"chat_template_kwargs\":{\"enable_thinking\":false,\"thinking\":false},\"reasoning_effort\":\"low\"}") != std::string::npos &&
+     b.size() > 0 && b[b.size() - 1] == '}' && b.find("\"reasoning_effort\"") == b.rfind("\"reasoning_effort\""),
+     "glm: \"reasoning_effort\":\"low\" after the switch, once, and the body still closes");
+  ok(oneJsonValue(b.c_str()) && strictJson(b.c_str()),
+     "...one valid JSON value, strictly too (the effort inside the body's object, not after it)");
+  bool noEffort = true;
+  for (int i = 0; i < CHUTES_PRESETS; i++) {
+    if (i == 3) continue;
+    if (build(i, NULL, 0, "q", NULL, "s", 7).find("reasoning_effort") != std::string::npos) noEffort = false;
+  }
+  ok(noEffort && chutesPreset(3)->effort && !strcmp(chutesPreset(3)->effort, "low") && !chutesPreset(0)->effort,
+     "D-196: no other preset sends an effort; the table holds glm's \"low\" and NULL elsewhere");
   ok(build(CHUTES_GEMINI, NULL, 0, "q", NULL, "s", 1) == "" && chutesBuildRequest(9, NULL, 0, "q", NULL, "s", 1, NULL, 0) == 0,
      "no body for a choice that is not a preset");
 
@@ -587,6 +710,23 @@ static void testRequest() {
   ok(geminiContextFirst(c1, 1, fq, bothBg.c_str()) == 0 && b.find(a1.substr(0, 200)) != std::string::npos &&
      b.find("Web results, searched 2026-10-19:") != std::string::npos && oneJsonValue(b.c_str()),
      "a full Wikipedia + web background (2,602 bytes): the 3,600-character earlier exchange still goes");
+  /* D-196 (the review): glm's body alone goes through the effort and the "}" written after it, so EVERY
+   * preset's body must be ONE JSON value, by json_read's reader and strictly - bare, and with two
+   * exchanges of context (an answer with its own "Wikipedia:" line), the Wikipedia + web background
+   * and a system text that needs escaping. */
+  bool oneEach = true;
+  for (int p = 0; p < CHUTES_PRESETS; p++) {
+    for (int full = 0; full < 2; full++) {
+      const std::string body = full ? build(p, ctx, 2, fq, bothBg.c_str(), sys, 5) : build(p, NULL, 0, "q", NULL, "s", 5);
+      if (body.empty() || !oneJsonValue(body.c_str()) || !strictJson(body.c_str()) ||
+          (full && body.find("Web results, searched 2026-10-19:") == std::string::npos)) {
+        printf("    %s%s: not one JSON value\n", chutesPreset(p)->id, full ? " (context + background)" : "");
+        oneEach = false;
+      }
+    }
+  }
+  ok(oneEach, "(D-196) every preset's body is ONE JSON value, strictly too: bare, and with context and a Wikipedia + "
+              "web background");
   const size_t n = chutesBuildRequest(0, ctx, 2, "q", NULL, "s", 3, NULL, 0);
   std::vector<char> tight(n);
   memset(tight.data(), 'Z', n);
@@ -749,7 +889,9 @@ static void testReply() {
   /* The D-195 review (2026-12-10): COVEY's 8/8 for Qwen 4 and GLM 5.2 with thinking off went through
    * COVEY's ThinkFilter, which drops a lone leading </think> for every preset, and their raw bodies
    * were never captured. Had the phone kept that tag, EVERY answer of theirs would start with it -
-   * on screen, in the saved chat, sent back as context. */
+   * on screen, in the saved chat, sent back as context. D-196's GLM 5.3 Flash is known no better: its
+   * 8/8 is COVEY's eval2_effort.py with effort low (streamed, content read apart from reasoning), and
+   * no raw body of it was kept. */
   bool lone = true;
   for (int p = 0; p < CHUTES_PRESETS; p++) {
     for (const char* field : { (const char*)NULL, "it thought in its own field" }) {
@@ -793,7 +935,7 @@ static void testReply() {
   e.kind = CHUTES_REPLY_EMPTY;
   strcpy(e.finish, "content_filter");
   chutesNoTextMessage(&e, 3, out, sizeof(out));
-  ok(!strcmp(out, "GLM 5.2 declined to answer"), "content_filter: declined");
+  ok(!strcmp(out, "GLM 5.3 Flash declined to answer"), "content_filter: declined");
   strcpy(e.finish, "stop");
   chutesNoTextMessage(&e, 0, out, sizeof(out));
   ok(!strcmp(out, "DeepSeek V4.1 Flash sent an empty answer"), "\"stop\" with nothing in it: empty");
@@ -831,7 +973,7 @@ static void testReply() {
   ok(!strcmp(out, "Partly said (cut short)"), "any finish not stop/length/content_filter: cut short (no tool is ever sent)");
   reply(finishBody("The first step is to", "content_filter").c_str(), &r, 3);
   chutesAnswerText(&r, 3, g_text, NULL, out, sizeof(out));
-  ok(!strcmp(out, "The first step is to (stopped - GLM 5.2 declined to finish)"),
+  ok(!strcmp(out, "The first step is to (stopped - GLM 5.3 Flash declined to finish)"),
      "content_filter after text: COVEY's declined words, with the label of the preset that answered");
   chutesAnswerText(&r, 1, g_text, "Wikipedia: Uruguay", out, sizeof(out));
   ok(!strcmp(out, "The first step is to (stopped - Qwen 4 declined to finish)\n\nWikipedia: Uruguay"),
@@ -886,7 +1028,7 @@ static void testReply() {
      !strcmp(out, viaText) && r.kind == CHUTES_REPLY_TEXT, "a text the screen shows: chutesAnswerText's answer, TEXT");
   reply(finishBody("Paris \\ud83d\\ude00", "content_filter").c_str(), &r, 3);
   ok(chutesAnswerShown(&r, 3, g_text, NULL, out, sizeof(out)) > 0 && r.kind == CHUTES_REPLY_TEXT &&
-     !strcmp(out, "Paris (stopped - GLM 5.2 declined to finish)"), "...an emoji beside words: the words, the notes kept");
+     !strcmp(out, "Paris (stopped - GLM 5.3 Flash declined to finish)"), "...an emoji beside words: the words, the notes kept");
   bool untouched = true;
   for (const char* b : { R_KIMI_LENGTH, R_503, R_429_HTML }) {
     reply(b, &r, 2);
@@ -996,7 +1138,7 @@ static void testLadder() {
   chutesFailText(404, GEM_NET_OK, &gone, &l, FAKE_KEY, gb, sizeof(gb));
   ok(!strcmp(gb, "Qwen 4 is not offered by Chutes any more") && l.goneMask == ((1u << 1) | (1u << 2)),
      "...says Qwen 4 is not offered any more AND remembers it (kimi_think with it: one model)");
-  ok(chutesFallbackOf(0, l.goneMask) == 3, "...so the next V4.1 Flash question's one fallback is GLM, not Qwen 4 again");
+  ok(chutesFallbackOf(0, l.goneMask) == 3, "...so the next V4.1 Flash question's one fallback is GLM Flash, not Qwen 4 again");
   chutesLadderStart(&l, 3, 0, false, 0);
   l.attempts = CHUTES_MAX_ATTEMPTS - 1;
   ok(chutesLadderNext(&l, 400, GEM_NET_OK, &gone, 1, &d, &st) == GEM_STEP_FAIL && l.goneMask == (1u << 3),
@@ -1009,7 +1151,7 @@ static void testLadder() {
   ok(chutesLadderNext(&l, 503, GEM_NET_OK, &e503, 11000, &d, &st) == GEM_STEP_RETRY && l.cur == 3 &&
      d == CHUTES_RETRY_GAP_MS && st && !strcmp(st, "Chutes is busy - trying again..."), "503: the same preset, 2.5 s on");
   ok(chutesLadderNext(&l, 503, GEM_NET_OK, &e503, 14000, &d, &st) == GEM_STEP_RETRY && l.cur == 1 && l.onFallback &&
-     d == GEM_LITE_DELAY_MS && !strcmp(st, "GLM 5.2 is busy - asking Qwen 4..."), "again: glm -> kimi");
+     d == GEM_LITE_DELAY_MS && !strcmp(st, "GLM 5.3 Flash is busy - asking Qwen 4..."), "again: glm -> kimi");
   ok(chutesLadderNext(&l, 503, GEM_NET_OK, &e503, 15000, &d, &st) == GEM_STEP_RETRY && l.cur == 1 && d == CHUTES_RETRY_GAP_MS,
      "the fallback gets its own one retry");
   ok(chutesLadderNext(&l, 500, GEM_NET_OK, &e503, 18000, &d, &st) == GEM_STEP_FAIL && l.attempts == 4,
@@ -1233,7 +1375,7 @@ static void testTopic() {
   ok(cross, "...any Chutes preset asked: a new topic - Google's answers are never sent to Chutes");
   geminiChatClear(c);
   addEx(c, T, true, false, "DeepSeek V4.1 Flash");
-  addEx(c, T + 60, false, false, "GLM 5.2 was busy - Qwen 4 answered");
+  addEx(c, T + 60, false, false, "GLM 5.3 Flash was busy - Qwen 4 answered");
   ok(chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_CHUTES) && chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_UNKNOWN),
      "a Chutes topic, Gemini asked: a new topic - nothing Chutes was asked or answered goes to Google (a restart too)");
   ok(!chutesTopicDue(c, T + 120, 2, CHUTES_BY_CHUTES) && !chutesTopicDue(c, T + 120, 3, CHUTES_BY_UNKNOWN),
@@ -1275,7 +1417,7 @@ static void testTopic() {
   geminiChatNewTopic(c);
   ok(chutesTopicDue(c, T + 60, CHUTES_GEMINI, CHUTES_BY_GEMINI), "...New topic: a topic");
   geminiChatClear(c);
-  addEx(c, 0, true, false, "GLM 5.2");
+  addEx(c, 0, true, false, "GLM 5.3 Flash");
   ok(chutesTopicDue(c, 0, CHUTES_GEMINI, CHUTES_BY_UNKNOWN) && !chutesTopicDue(c, 0, 3, CHUTES_BY_UNKNOWN),
      "no trusted clock (no two-hour gap): the provider rule alone");
   /* The chat the 10-18 build left on both phones' cards: it ran ONE topic across a switch, so a topic
@@ -1319,6 +1461,33 @@ static void testTopic() {
   ok(fresh, "...so a topic of D-175 answers is never sent on: the first question after the flash starts a new topic, "
             "whichever model is asked");
 
+  /* D-196 (the same day) renamed glm again, GLM 5.2 to GLM 5.3 Flash, after both phones ran the D-195
+   * build: phone 1's bench answer of 12-10 is labelled "GLM 5.2 was slow - Qwen 4 answered" (HANDOFF).
+   * A label with GLM 5.2 first is renamed since too. (One where GLM 5.2 only answered, "DeepSeek V4.1
+   * Flash was busy - GLM 5.2 answered", starts with a label still in the table: Chutes', which it was -
+   * only the first label is read.) */
+  group("...D-195's GLM 5.2 labels, after the D-196 swap: a preset renamed since too");
+  bool renamed195 = true;
+  for (const char* s : { "GLM 5.2", "GLM 5.2 was slow - Qwen 4 answered", "GLM 5.2 was busy - Qwen 4 answered",
+                         "GLM 5.2 dropped out - DeepSeek V4.1 Flash answered", "GLM 5.2 was not found - Qwen 4 answered" }) {
+    if (chutesAnsweredBy(s) != CHUTES_BY_UNKNOWN) {
+      printf("    \"%s\" is still read as one provider's\n", s);
+      renamed195 = false;
+    }
+  }
+  ok(renamed195, "\"GLM 5.2\", alone or first in a fallback line (phone 1's \"GLM 5.2 was slow - Qwen 4 answered\"): "
+                 "neither's (sent to neither)");
+  geminiChatClear(c);
+  addEx(c, T, true, false, "Qwen 4 careful");
+  addEx(c, T + 60, false, false, "GLM 5.2 was slow - Qwen 4 answered");
+  fresh = chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_UNKNOWN) &&
+          chutesTopicDue(c, T + 120, CHUTES_GEMINI, CHUTES_BY_GEMINI);
+  for (int p = 0; p < CHUTES_PRESETS; p++) {
+    fresh = fresh && chutesTopicDue(c, T + 120, p, CHUTES_BY_UNKNOWN) && chutesTopicDue(c, T + 120, p, CHUTES_BY_CHUTES);
+  }
+  ok(fresh, "...so a topic holding a GLM 5.2 answer is never sent on: the first question after the D-196 flash starts "
+            "a new topic, whichever model is asked");
+
   group("...across a restart and a cloned card: the chat as the card holds it");
   geminiChatClear(c);
   addEx(c, T, true, false, "Qwen 4 careful");
@@ -1351,7 +1520,7 @@ static void testFailText() {
      "401/403: the key");
   ok(fail(402, 0, &e, &l) == "Chutes: your plan's daily requests or balance are used up - check chutes.ai", "402: the plan");
   ChutesReply g = errReply(true);
-  ok(fail(404, 0, &g, &l) == "GLM 5.2 is not offered by Chutes any more" && fail(400, 0, &g, &l) == fail(404, 0, &g, &l),
+  ok(fail(404, 0, &g, &l) == "GLM 5.3 Flash is not offered by Chutes any more" && fail(400, 0, &g, &l) == fail(404, 0, &g, &l),
      "404 / a 400 naming the model: not offered any more");
   ok(fail(503, 0, &e, &l) == "Chutes is busy right now - try again in a minute" && fail(500, 0, &e, &l) == fail(503, 0, &e, &l),
      "5xx: busy");
@@ -1399,7 +1568,7 @@ static void testFailText() {
   ok(chutesLadderNext(&slow, 429, GEM_NET_OK, NULL, 6000, &d, &st) == GEM_STEP_RETRY &&
      chutesLadderNext(&slow, 429, GEM_NET_OK, NULL, 9000, &d, &st) == GEM_STEP_FAIL &&
      fail(429, 0, NULL, &slow).find("check the key") == std::string::npos, "first boot: a drop, then 429s - busy");
-  ok(fail(0, GEM_NET_TIMEOUT, NULL, &l) == "GLM 5.2 did not answer in time" &&
+  ok(fail(0, GEM_NET_TIMEOUT, NULL, &l) == "GLM 5.3 Flash did not answer in time" &&
      fail(0, GEM_NET_DNS, NULL, &l) == "No internet - Chutes' name did not resolve" &&
      fail(0, GEM_NET_TLS, NULL, &l) == "Secure connection failed - Chutes' certificate did not verify" &&
      fail(0, GEM_NET_LOST, NULL, NULL) == "The connection dropped before the answer came", "no HTTP answer: the network's words");
@@ -1542,9 +1711,10 @@ static void testScreen() {
   }
   ok(fit, "every label, \"<label> (in use)\" and \"needs chutes.txt\" fits its row: never cut");
   printf("      the widest note: %d of %d px, \"%s\"\n", widestNote, rowW, widestNoteText);
-  /* Since the 10-18 reflash for shorter notes, none scrolls; D-195 keeps it so (glm's "a second
-   * opinion; often slow to start", COVEY's words, is the widest). A note that did not fit would be
-   * cut ("..") on every row but the selected one - so none may. */
+  /* Since the 10-18 reflash for shorter notes, none scrolls; D-195 kept it so (glm's "a second opinion;
+   * often slow to start", COVEY's words, was the widest: 232 of 232 px), and since D-196 made glm's "a
+   * second opinion; quick" the widest is kimi's "fast, no thinking, wide knowledge", 213. A note that
+   * did not fit would be cut ("..") on every row but the selected one - so none may. */
   ok(scrolls == 0, "every note fits its row too: none is cut, none scrolls");
   ok(glyphs, "...no hollow boxes");
 
@@ -1566,7 +1736,9 @@ static void testScreen() {
    * header ellipsizes a title wider than the room its icons and clock leave: 131 px beside the
    * battery (25 px), Wi-Fi (17) and a "00:00" clock (38) - test_websearch's 130 px, measured here from
    * the table itself. D-195: COVEY's "Qwen 4 careful + web" is 147 px, and "Qwen careful + web" (the
-   * version dropped, as "Kimi careful" was made) still 136, so kimi_think's short is "Qwen think". */
+   * version dropped, as "Kimi careful" was made) still 136, so kimi_think's short is "Qwen think".
+   * D-196: glm's is COVEY's "GLM Flash" ("GLM Flash + web" 113 px; the label's would be 137), not "GLM
+   * 5.3": that names another Chutes model, zai-org/GLM-5.3, with no TEE. */
   bool titles = true;
   int widestTitle = 0;
   std::string widestTitleText;

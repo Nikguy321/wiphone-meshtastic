@@ -22,9 +22,10 @@
  *               When the model in use is the other provider than the topic's (the X4's review,
  *               2026-10-19: a topic never spans Gemini and Chutes), a first note says the next
  *               question starts a new topic (ai_net.h aiTopicDue).
- *   MODELS      (D-175) the five choices - DeepSeek V4.1 Flash, Qwen 4, Qwen 4 careful, GLM 5.2 (D-195,
- *               2026-12-10: the models that replace V4 Flash 0731, Kimi K2.6 and GLM 5.1, the ids
- *               kept), Gemini Flash - each with COVEY's one-line note, the one in use marked "(in use)" and
+ *   MODELS      (D-175) the five choices - DeepSeek V4.1 Flash, Qwen 4, Qwen 4 careful, GLM 5.3 Flash
+ *               (D-195, 2026-12-10: the models that replace V4 Flash 0731, Kimi K2.6 and GLM 5.1, the
+ *               ids kept; glm asked GLM 5.2 until D-196, the same day), Gemini Flash - each with
+ *               COVEY's one-line note, the one in use marked "(in use)" and
  *               selected. OK saves it (NVS ai_model, ai_net.h aiSetModelChoice) and goes back to the
  *               menu - OK on the row in use saves nothing (the default stays the default); a row
  *               whose key file is missing says "needs chutes.txt" (or gemini.txt) and OK on it opens

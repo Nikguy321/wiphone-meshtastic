@@ -522,7 +522,7 @@ on the keypad, over WiFi. It needs **your own API key**. A key is free, and noth
 the firmware: this repo is public, so the key lives only on your phone's card.
 
 **Optional (0.9.82-NH dev):** it can instead ask one of four open models on **Chutes** (DeepSeek V4.1
-Flash, Qwen 4, Qwen 4 careful, GLM 5.2) with **your own Chutes key** - see
+Flash, Qwen 4, Qwen 4 careful, GLM 5.3 Flash) with **your own Chutes key** - see
 [Chutes (optional, your own key)](#chutes-optional-your-own-key) below. Without a `chutes.txt` on the
 card nothing changes: the AI is Gemini, exactly as before.
 
@@ -664,16 +664,23 @@ certificates: you bring your own key, and a phone without one never talks to Chu
 | **DeepSeek V4.1 Flash** | thinks briefly - best all-round (the default with a Chutes key) |
 | **Qwen 4** | fast, no thinking, wide knowledge |
 | **Qwen 4 careful** | thinks it through, about 5 s (`Qwen think` on Menu > AI's Model row and in the compose title, for room) |
-| **GLM 5.2** | a second opinion; often slow to start (in December 2026 tests 5 tries in 22 sent nothing for 25 s; the phone waits up to 60 s for its whole answer) |
+| **GLM 5.3 Flash** | a second opinion; quick (`GLM Flash` on Menu > AI's Model row and in the compose title; in December 2026 tests a question's first word came in 0.5-3.4 s, but Chutes runs it on one machine, so questions asked at the same moment queue: four at once waited about 10 s) |
 | **Gemini Flash** | Google, free daily limit (as above) |
 
 **December 2026:** Chutes removes DeepSeek V4 Flash (0731), Kimi K2.6 and GLM 5.1 on 2026-12-11, so
 the presets now ask DeepSeek V4.1 Flash (Chutes' named replacement), Qwen 4 35B (both Qwen rows, one
-model) and GLM 5.2, the picks COVEY tested on 12-09. A phone still on an earlier build gets "... is
-not offered by Chutes any more" from 12-11 until it is updated (Gemini Flash still answers). The
-preset ids did not change, so a saved pick or a `model=` line asks the replacement with nothing to
-redo. A topic holding answers saved under the old names ends at the update: the first question after
-it starts a new topic, and those answers are not sent with it (they stay on screen).
+model) and GLM 5.3 Flash. The GLM row first moved to GLM 5.2, COVEY's pick of 12-09, but on the
+morning of 12-10 GLM 5.2 had nothing running at Chutes (none of 18 tries answered), so it now asks
+GLM 5.3 Flash. GLM 5.3 Flash thinks even when told not to - with only the "thinking off" switch it
+can spend all its room thinking and write nothing - so the phone also asks it for a **low** reasoning
+effort: a line of thinking, then the answer. Asked that way it answered all eight of COVEY's
+assistant test questions right. A phone still on a build from before December gets "... is not
+offered by Chutes any more" from 12-11 until it is updated (Gemini Flash still answers); one on the
+first December build asks GLM 5.2, which may not answer (the next model is then asked, as below).
+The preset ids did not change, so a saved pick or a `model=` line asks the replacement with nothing
+to redo. A topic holding answers saved under the old names (GLM 5.2's too) ends at the update: the
+first question after it starts a new topic, and those answers are not sent with it (they stay on
+screen).
 
 **Optional lines** in `chutes.txt`: `model=v4flash` (or `kimi`, `kimi_think`, `glm`) - the model to
 use until you pick one in the menu - and `lookup=off` (no Wikipedia lookup; on by default). The same
@@ -686,7 +693,7 @@ kept). One difference: **a topic never spans Gemini and Chutes**. The first ques
 one starts a new topic, even after a restart. **Menu** then says `The next question starts a new
 topic`, and `ai model` on the console says it too. Moving between the Chutes models keeps the topic.
 An answer the model gave up partway through (Chutes says `abort` or `error`) ends `(cut short)`. If
-it stopped itself, the answer ends `(stopped - GLM 5.2 declined to finish)`. Neither is kept as a
+it stopped itself, the answer ends `(stopped - GLM 5.3 Flash declined to finish)`. Neither is kept as a
 whole answer. Chutes answers are not streamed: the whole answer arrives at once - 1-7 s measured
 from a computer in October, plus the phone's own few seconds of secure connection. DeepSeek V4.1
 Flash writes about a quarter as fast as V4 Flash did (about 20-30 tokens a second against about
@@ -696,10 +703,10 @@ too many requests, or a server error) it is asked once more after 2.5 s, then th
 once; if it sends **nothing in time** (and **Retry if it times out** is on) the next model is asked
 at once; if Chutes says the model is **gone**, the next model is asked and the phone skips the gone
 one until a restart. Never more than two models for one question, and never Gemini in place of
-Chutes. The line under the answer then says what happened: `GLM 5.2 was busy - Qwen 4 answered`.
-The order: V4.1 Flash → Qwen 4 → GLM; Qwen 4 → V4.1 Flash → GLM; Qwen 4 careful → V4.1 Flash →
-Qwen 4; GLM → Qwen 4 → V4.1 Flash. Qwen 4 and Qwen 4 careful are one model: if Chutes says it is
-gone, both are skipped.
+Chutes. The line under the answer then says what happened: `GLM 5.3 Flash was busy - Qwen 4 answered`.
+The order: V4.1 Flash → Qwen 4 → GLM Flash; Qwen 4 → V4.1 Flash → GLM Flash; Qwen 4 careful → V4.1
+Flash → Qwen 4; GLM Flash → Qwen 4 → V4.1 Flash. Qwen 4 and Qwen 4 careful are one model: if Chutes
+says it is gone, both are skipped.
 
 **Privacy.** Your questions (and the earlier ones of the topic) go to Chutes, whose models run on
 GPUs rented from third parties, not to Google. A topic never spans the two providers: the earlier

@@ -45,7 +45,9 @@
  *     GLM 5.1 once took 86 s to its first word (COVEY's study), and GLM 5.2, its D-195 replacement,
  *     is often slow to start: of 22 tries through COVEY's client (2026-12-09) 5 sent nothing for
  *     25 s and were cut off there, so their real start is unknown (the first round's others started
- *     at 0.6-18.4 s). Hence the per-preset waits and the fallback chains.
+ *     at 0.6-18.4 s), and on the morning of 12-10 it had no instance at all. GLM 5.3 Flash, glm's
+ *     since D-196, started in 0.5-3.4 s but runs on one machine (four questions at once queued about
+ *     10 s; COVEY, 12-10). Hence the per-preset waits and the fallback chains.
  *   - Its own sampling defaults (temperature 0.7, top_p 1, max_tokens 1024, seed 42) are not the
  *     model cards': the phone always sends temperature, top_p, max_tokens and a seed of its own
  *     (a retry must not be a copy).
@@ -96,6 +98,8 @@ typedef struct {
   const char* note;         // the picker's one line (COVEY's words)
   const char* nudge;        // this preset's own line after CHUTES_SYS_LINE ("" until the bench says)
   int         chain[2];     // where it falls back to, in order (never across providers)
+  const char* effort;       // D-196: "reasoning_effort" sent beside the switch, or NULL = never (GLM 5.3 Flash ignores
+                            // every off switch and thinks its whole max_tokens away; "low" leaves it a line)
 } ChutesPreset;
 const ChutesPreset* chutesPreset(int i);  // NULL outside 0..CHUTES_PRESETS-1
 int  chutesPresetFind(const char* id);    // an id (any case) -> its index; -1 = not a preset
@@ -163,7 +167,8 @@ uint32_t chutesSeed(uint32_t rnd, uint32_t prev);
  * without its own "Wikipedia:" line), then the question's turn - `background` + GEM_BG_QUESTION +
  * `question` when there is background (ONLY this turn carries it), else the question - then
  * max_tokens, temperature, top_p, seed, "stream":false and chat_template_kwargs {"enable_thinking",
- * "thinking"} as the preset says. Never "tools". Returns the length; `out` holds it only when
+ * "thinking"} as the preset says, then "reasoning_effort" when the preset sets one (D-196: glm's
+ * "low"; no other sends it). Never "tools". Returns the length; `out` holds it only when
  * length < cap, else it is left EMPTY (geminiBuildRequest's rule: n = build(NULL, 0) first). */
 size_t chutesBuildRequest(int preset, const GeminiTurnPair* ctx, int nCtx, const char* question,
                           const char* background, const char* sysText, uint32_t seed, char* out,
@@ -242,7 +247,7 @@ typedef struct {
   bool     retryTimeouts;   // "Retry if it times out": rule 6 (TRUE at the start; the caller sets it)
   uint32_t startMs;
   uint32_t goneMask;        // presets seen gone this boot (bit i); the caller keeps it between questions
-  char     note[GEM_LABEL_MAX + 48];   // a stage worded here ("GLM 5.2 is busy - asking Qwen 4...")
+  char     note[GEM_LABEL_MAX + 48];   // a stage worded here ("GLM 5.3 Flash is busy - asking Qwen 4...")
 } ChutesLadder;
 /* EVERY question starts at the preset asked for - unless it was seen gone this boot (goneMask):
  * then straight at its fallback (no request to a model that answered 404), and when none is left,
@@ -286,7 +291,7 @@ size_t chutesFailText(int httpCode, int net, const ChutesReply* r, const ChutesL
 /* Who answered an exchange of the saved chat, told from the label kept under it - the chat keeps
  * nothing else (its saved form is gemini.cpp's, shared with the X4's lib/Gemini, and an older
  * firmware sets aside a file it does not read). The two kinds of label never meet:
- *   CHUTES_BY_CHUTES  chutesAnswerLabel's: a preset's label first ("Qwen 4", "GLM 5.2 was busy -
+ *   CHUTES_BY_CHUTES  chutesAnswerLabel's: a preset's label first ("Qwen 4", "GLM 5.3 Flash was busy -
  *                     Qwen 4 answered" - every label has a space), or its "Chutes";
  *   CHUTES_BY_GEMINI  geminiModelLabel's: a model name's letters, digits, '.' and '-' ("Flash",
  *                     "Flash-Lite", "2.5-Flash") - never a space;

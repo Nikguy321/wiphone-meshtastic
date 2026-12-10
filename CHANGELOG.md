@@ -2,6 +2,45 @@
 
 ## 0.9.82-NH (unreleased) - map tiles from the Mac over WiFi, the phone's location from a hotspot, automatic time zones, Wi-Fi location, AI answers that know today, Chutes models, web search, a place search on the map
 
+### Chutes: the GLM preset asks GLM 5.3 Flash, held to a low reasoning effort (0.9.82-NH dev, D-196)
+
+Hours after both phones were flashed with D-195, GLM 5.2 had no instance at Chutes: on the morning of 2026-12-10 none of
+18 tries answered, and Chutes' own page showed 0 instances (phone 1's bench after its flash had already handed a GLM 5.2
+question to Qwen 4: "GLM 5.2 was slow - Qwen 4 answered"). COVEY moved its glm row the same day (D-196,
+`covey_ui/chutes.py`; measurements in COVEY's `docs/research/2026-12-09_models/`: `eval2_effort.py`, and its README's
+"The five GLM models on Chutes, 12-10"), ported:
+
+- **The table** (`chutes.cpp`): `glm` = **GLM 5.3 Flash** (`dealignai/GLM-5.3-Flash-UNCENSORED-TEE`), note "a second
+  opinion; quick" (COVEY's). Its id, chain (Qwen 4, then V4.1 Flash), thinking switch (off), temperature, top_p,
+  max_tokens (1000) and 60 s wait are unchanged, so a saved pick or `model=glm` asks it.
+- **A low reasoning effort** (`ChutesPreset`'s new last field, `effort`: "low" on glm, NULL on the others):
+  `chutesBuildRequest` sends `,"reasoning_effort":"low"` after `chat_template_kwargs`, inside the body's one object.
+  GLM 5.3 Flash ignores every thinking-off switch (all five ways COVEY tried; with the switch alone it spent all 1,024
+  tokens thinking and wrote no word), so without it the phone's 1,000 tokens could all go to thinking, the answer empty;
+  "low" leaves it a line of thinking (27-68 characters in COVEY's probe). No other preset sends an effort.
+- **Why this one** (COVEY's `eval2_effort.py`: the 10-18 `eval2.py`'s eight graded questions, sent with the switch off
+  and effort low, at COVEY's 1,200 tokens): **8/8**, a single question's first word in 0.5-3.4 s. It runs on one machine
+  at Chutes, so a burst queues: four questions at once waited about 10 s. This phone is not streamed, so glm's 60 s is
+  still for the whole answer.
+- **Its short name is "GLM Flash"** (COVEY's too), not "GLM 5.3": that is the name of a different Chutes model,
+  `zai-org/GLM-5.3`, which has no TEE (and refuses every thinking-off switch with a 400). The short is the compose title
+  and the Model row: "GLM Flash + web" is 113 of the header's 130 px (the label's "GLM 5.3 Flash + web" would be 137),
+  "Model: GLM Flash" 127 of 220. kimi_think's "Qwen think" stays the only name that differs from COVEY's.
+- **The picker:** glm's note was the widest (232 of 232 px); now kimi's "fast, no thinking, wide knowledge" is, at 213.
+- **The saved chat:** answers labelled with GLM 5.2 first ("GLM 5.2", "GLM 5.2 was slow - Qwen 4 answered": phone 1
+  holds one from its bench) are now "a preset renamed since", as the D-175 names were: the first question after the
+  update starts a new topic whoever is asked, and they are not sent on.
+- **Tests:** `test_chutes` 260 -> 267 checks: the table's new row and short name; glm's body holds the effort after the
+  switch, once, and no other preset's does; a strict RFC 8259 check beside json_read's reader (which skips an object by
+  its brackets alone, so a stray or a missing comma passes it), proved on bodies it must refuse, then run over every
+  preset's body, bare and with two exchanges of context, a Wikipedia + web background and a system text that needs
+  escaping (glm's body alone goes through the effort and the brace written after it); D-195's GLM 5.2 labels read as
+  neither provider's, and a topic holding one starts afresh for every choice. Scratch mutants of `chutesBuildRequest`
+  (the effort after the body's brace, the brace dropped, a trailing comma) each fail 3 checks. `test_websearch`'s
+  short-name list says "GLM Flash".
+- **Docs:** README's Chutes section (the GLM row, the December paragraph, the sample lines and the fallback order);
+  the comments in `chutes.{h,cpp}` and `app_ai.{h,cpp}`.
+
 ### Chutes: the presets move off the models Chutes removes on 2026-12-11 (0.9.82-NH dev, D-195)
 
 Chutes said on 12-04 that DeepSeek V4 Flash 0731, Kimi K2.6 and GLM 5.1 go on 2026-12-11 (with Qwen 3.5 397B and DeepSeek
